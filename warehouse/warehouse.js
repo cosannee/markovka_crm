@@ -213,7 +213,108 @@ async function compressMaterialPhoto(file){
   }
 }
 function materialForm(id){const m=data.materials.find(m=>m.id===id)||{active:true,unit:'м'};dialog(id?'Изменить материал':'Новый материал',`<div class="wh-material-form"><label class="wh-wide">Название<input name="name" required maxlength="160" value="${escape(m.name||'')}"></label><label>Категория<select name="category_id">${data.categories.map(c=>option(c.id,c.name,m.category_id)).join('')}</select></label><label>Артикул<input name="sku" value="${escape(m.sku||'')}"></label><label>Единица<select name="unit">${units.map(u=>option(u,u,m.unit)).join('')}</select></label><label class="wh-wide">Описание и ссылки закупки<textarea placeholder="Вставьте ссылки на магазины, по одной на строку" name="description" maxlength="2000">${escape(m.description||'')}</textarea></label><label class="wh-wide">Фото (JPEG, PNG, WebP до 25 МБ)<input type="file" name="photo_file" accept="image/jpeg,image/png,image/webp"><small class="muted">CRM автоматически уменьшит фото перед загрузкой.</small></label><label class="wh-check wh-wide"><input name="active" type="checkbox" ${m.active?'checked':''}> Используется</label></div>`,async f=>{let photo=m.photo||'';const file=f.get('photo_file');if(file?.size){const image=await compressMaterialPhoto(file);photo=crypto.randomUUID()+'.'+materialPhotoFormats[image.type];const r=await sbFetch(SB_URL+'/storage/v1/object/crm-materials/'+photo,{method:'POST',headers:{...sbHeaders(),'Content-Type':image.type},body:image});if(!r.ok)throw Error('Фото не загрузилось');}await command({op:'material',id:m.id||null,version:m.version,name:f.get('name'),category_id:f.get('category_id'),sku:f.get('sku'),unit:f.get('unit'),description:f.get('description'),active:f.has('active'),photo});});}
-function assignForm(person){const people=person?data.people.filter(p=>p.id===person):data.people;dialog('Назначения и минимальные запасы',`<p>Пустой минимум — норма не задана. Назначение не устанавливает остаток.</p>${people.map(p=>{const w=data.warehouses.find(w=>w.owner_id===p.id);return `<details ${person?'open':''}><summary>${escape(p.name)}</summary><button type="button" class="btn" onclick="this.parentElement.querySelectorAll('input[type=checkbox]').forEach(n=>n.checked=true)">Выбрать все</button>${data.materials.filter(m=>m.active).map(m=>{const a=data.assignments.find(a=>a.warehouse_id===w?.id&&a.material_id===m.id);return `<div class="wh-assign"><label class="wh-check"><input type="checkbox" name="a:${p.id}:${m.id}" ${a?.active?'checked':''}>${escape(m.name)} · ${escape(m.unit)}</label><input aria-label="Минимум ${escape(m.name)}" inputmode="decimal" placeholder="Минимум не задан" name="n:${p.id}:${m.id}" value="${escape(a?.minimum??'')}"></div>`;}).join('')}</details>`;}).join('')}`,async f=>{const items=[];for(const p of people){const w=data.warehouses.find(w=>w.owner_id===p.id);for(const m of data.materials.filter(m=>m.active)){const a=data.assignments.find(a=>a.warehouse_id===w?.id&&a.material_id===m.id),active=f.has(`a:${p.id}:${m.id}`),raw=f.get(`n:${p.id}:${m.id}`),minimum=String(raw).trim()===''?null:number(raw);if((a?.active||false)!==active||(a?.minimum??null)!==minimum)items.push({owner_id:p.id,material_id:m.id,version:a?.version||0,active,minimum});}}if(!items.length)return;await command({op:'assign',items});});}
+function assignForm(person){
+ const people=data.people;
+ const categories=orderedCategories();
+ const materials=data.materials.filter(m=>m.active).sort(compareMaterials);
+ const assignments=new Map();
+ for(const w of data.warehouses){
+  for(const assigned of data.assignments.filter(a=>a.warehouse_id===w.id)){
+   assignments.set(w.owner_id+':'+assigned.material_id,assigned);
+  }
+ }
+ const changes=new Map();
+ const state={owner:people.some(p=>p.id===person)?person:'',query:'',category:'',assignedOnly:false};
+ const values=(owner,id)=>{
+  const key=owner+':'+id,previous=assignments.get(key);
+  return changes.get(key)||{active:!!previous?.active,minimum:String(previous?.minimum??'')};
+ };
+ const edit=(id,patch)=>{
+  const key=state.owner+':'+id;
+  changes.set(key,{...values(state.owner,id),...patch,owner:state.owner,id});
+ };
+ const eligible=()=>materials.filter(m=>
+  (!state.category||m.category_id===state.category)&&
+  (!state.assignedOnly||values(state.owner,m.id).active)&&
+  `${m.name} ${m.sku}`.toLowerCase().includes(state.query.trim().toLowerCase())
+ );
+ const countChanges=()=>[...changes.entries()].filter(([key,v])=>{
+  const old=assignments.get(key);
+  return v.active!==!!old?.active||v.minimum.trim()!==String(old?.minimum??'');
+ });
+ const body=`<div class="wh-assign-controls">
+  <label>Мастер<select id="wh-assign-person" required autofocus>${option('','Выберите мастера',state.owner)}${people.map(p=>option(p.id,p.name,state.owner)).join('')}</select></label>
+  <div class="wh-assign-filters" hidden>
+   <div class="wh-assign-filter-row"><input type="search" aria-label="Найти материал" placeholder="Поиск материала"><select aria-label="Категория назначения">${option('','Все категории','')}${categories.map(c=>option(c.id,c.name,'')).join('')}</select></div>
+   <div class="wh-assign-options"><label><input type="checkbox" data-assigned-only> Только назначенные</label><button type="button" class="btn" data-assign-visible>Назначить показанные</button></div>
+  </div>
+  <p class="wh-assign-count" aria-live="polite"></p>
+ </div><div class="wh-assign-results"></div>`;
+ const dlg=dialog('Назначить материалы',body,async(_form,panel)=>{
+  const items=[];
+  for(const [key,v] of countChanges()){
+   const old=assignments.get(key),m=materials.find(x=>x.id===v.id);
+   const minimum=v.minimum.trim()===''?null:number(v.minimum);
+   if(minimum!==null&&['шт.','упаковка'].includes(m.unit)&&!Number.isInteger(minimum))throw Error('Укажите целый минимум для «'+m.name+'»');
+   if(v.active!==!!old?.active||minimum!==(old?.minimum==null?null:Number(old.minimum))){
+    items.push({owner_id:v.owner,material_id:v.id,version:old?.version||0,active:v.active,minimum});
+   }
+  }
+  if(items.length){
+   try{await command({op:'assign',items});}
+   catch(error){if(pending)panel.close();throw error;}
+  }
+ });
+ dlg.classList.add('wh-assign-dialog');
+ const filters=dlg.querySelector('.wh-assign-filters');
+ const list=dlg.querySelector('.wh-assign-results');
+ const selectVisible=dlg.querySelector('[data-assign-visible]');
+ const updateCount=()=>{
+  const count=countChanges().length;
+  dlg.querySelector('.wh-assign-count').textContent=count?'Изменений к сохранению: '+count:'';
+  dlg.querySelector('[type=submit]').disabled=!count;
+  selectVisible.disabled=state.assignedOnly||!eligible().some(m=>!values(state.owner,m.id).active);
+ };
+ const render=()=>{
+  filters.hidden=!state.owner;
+  if(!state.owner){
+   list.innerHTML='<p class="muted">Выберите мастера, чтобы увидеть материалы.</p>';
+   updateCount();return;
+  }
+  const shown=eligible();
+  if(!shown.length){
+   list.innerHTML='<p class="muted">Материалы не найдены.</p>';
+   updateCount();return;
+  }
+  list.innerHTML=categories.map(category=>{
+   const group=shown.filter(m=>m.category_id===category.id);
+   if(!group.length)return '';
+   return `<section class="wh-assign-group"><h3>${escape(category.name)}</h3>${group.map(m=>{
+    const value=values(state.owner,m.id);
+    return `<div class="wh-assign-item">
+     <label class="wh-assign-material"><input type="checkbox" data-assign-id="${m.id}" ${value.active?'checked':''}><span><b>${escape(m.name)}</b><small>${[m.sku,m.unit].filter(Boolean).map(escape).join(' · ')}</small></span></label>
+     <input data-min-id="${m.id}" aria-label="Минимум ${escape(m.name)}" inputmode="decimal" placeholder="Мин." value="${escape(value.minimum)}" ${value.active?'':'disabled'}>
+    </div>`;
+   }).join('')}</section>`;
+  }).join('');
+  updateCount();
+ };
+ dlg.querySelector('#wh-assign-person').onchange=e=>{state.owner=e.target.value;render();};
+ filters.querySelector('[type=search]').oninput=e=>{state.query=e.target.value;render();};
+ filters.querySelector('select').onchange=e=>{state.category=e.target.value;render();};
+ filters.querySelector('[data-assigned-only]').onchange=e=>{state.assignedOnly=e.target.checked;render();};
+ selectVisible.onclick=()=>{eligible().forEach(m=>edit(m.id,{active:true}));render();};
+ list.oninput=e=>{
+  const {assignId,minId}=e.target.dataset;
+  if(assignId){
+   edit(assignId,{active:e.target.checked});
+   e.target.closest('.wh-assign-item').querySelector('[data-min-id]').disabled=!e.target.checked;
+  }
+  if(minId)edit(minId,{minimum:e.target.value});
+  updateCount();
+ };
+ render();
+}
 function input(e){if(e.target.id==='wh-search'){search=e.target.value;el('catalog-list').innerHTML=catalogRows();hydratePhotos();}if(e.target.dataset.quantity){const id=e.target.dataset.quantity;draft[id]={...draft[id],baseline:draft[id]?.baseline||line(rows(warehouse()).find(r=>r.m.id===id),0),quantity:e.target.value,checked:true};const check=host().querySelector(`[data-checked="${id}"]`);if(check)check.checked=true;}}
 function change(e){if(e.target.id==='wh-archive'){includeArchive=e.target.checked;paint();}if(e.target.id==='wh-category'){category=e.target.value;paint();}if(e.target.id==='wh-person'){if(Object.values(draft).some(d=>d.checked)&&!confirm('Перейти к другому складу без сохранения введённых значений?')){e.target.value=selected;return;}selected=e.target.value;draft={};paint();}if(e.target.dataset.checked){const id=e.target.dataset.checked;draft[id]={...draft[id],baseline:draft[id]?.baseline||line(rows(warehouse()).find(r=>r.m.id===id),0),quantity:host().querySelector(`[data-quantity="${id}"]`).value,checked:e.target.checked};}}
 function line(r,q){return {material_id:r.m.id,quantity:number(q),version:r.b?.version||0,assignment_version:r.a.version,material_version:r.m.version};}

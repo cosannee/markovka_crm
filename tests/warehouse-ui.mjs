@@ -28,6 +28,27 @@ for(const viewport of [{width:1470,height:800},{width:430,height:932},{width:390
  await dialog.locator('[data-close]').click();await dialog.waitFor({state:'detached'});
 }
 await page.setViewportSize({width:430,height:932});
+await page.getByRole('button',{name:'Назначить материалы',exact:true}).last().click();
+const assignments=page.locator('.wh-assign-dialog');
+await assignments.locator('#wh-assign-person').selectOption('p2');
+await assignments.getByRole('searchbox',{name:'Найти материал'}).fill('Пуговицы');
+assert.equal(await assignments.locator('.wh-assign-item').count(),1);
+await assignments.locator('[data-assign-id=m2]').check();
+await assignments.locator('[data-min-id=m2]').fill('3');
+await assignments.locator('#wh-assign-person').selectOption('p1');
+await assignments.getByRole('searchbox',{name:'Найти материал'}).fill('муслин');
+await assignments.locator('[data-min-id=m1]').fill('4');
+await assignments.locator('#wh-assign-person').selectOption('p2');
+await assignments.getByRole('searchbox',{name:'Найти материал'}).clear();
+await assignments.locator('[data-assigned-only]').check();
+assert.equal(await assignments.locator('.wh-assign-item').count(),1);
+assert.equal(await assignments.locator('[data-min-id=m2]').inputValue(),'3');
+await assignments.locator('button[type=submit]').click();
+await assignments.waitFor({state:'detached'});
+assert.deepEqual(calls.at(-1).p_payload,{op:'assign',items:[
+ {owner_id:'p2',material_id:'m2',version:0,active:true,minimum:3},
+ {owner_id:'p1',material_id:'m1',version:1,active:true,minimum:4}
+]});
 await page.getByRole('button',{name:'Материалы',exact:true}).click();await page.getByRole('button',{name:'+ Добавить материал'}).click();await page.locator('dialog input[name=name]').fill('Тест');await page.locator('dialog input[name=sku]').fill('Н3');await page.locator('dialog button[type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});assert.equal(calls.at(-1).p_payload.name,'Тест');
 const photoBytes=await page.evaluate(()=>{
   const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=1400;
