@@ -121,3 +121,5 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
  .wh-material:not(:has(.wh-purchase)) .wh-material-actions{grid-column:3}
  .wh-material-form input,.wh-material-form select,.wh-material-form textarea{padding:7px 8px}
 }
+
+#warehouse-root .wh-count-input select{display:block;max-width:100%;padding:6px 8px}
