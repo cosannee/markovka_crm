@@ -27,6 +27,37 @@ for(const viewport of [{width:1470,height:800},{width:430,height:932},{width:390
  await page.screenshot({path:'/private/tmp/markovka-stock-test/warehouse-dialog-'+viewport.width+'.png'});
  await dialog.locator('[data-close]').click();await dialog.waitFor({state:'detached'});
 }
+const baselineMaterials=d.materials.length;
+d.materials.push(...Array.from({length:22},(_,i)=>({
+ id:'extra-'+i,name:'Материал '+i,category_id:'c1',sku:'Т-'+i,unit:'м',active:true,version:1
+})));
+await page.setViewportSize({width:390,height:600});
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await page.getByRole('button',{name:'Назначить материалы',exact:true}).last().click();
+const longDialog=page.locator('.wh-assign-dialog');
+const scrollList=longDialog.locator('.wh-assign-results');
+const footer=longDialog.locator('form>.wh-toolbar:last-child');
+const footerBefore=await footer.boundingBox();
+assert.ok(await scrollList.evaluate(el=>el.scrollHeight>el.clientHeight),'only the list scrolls');
+await scrollList.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+assert.ok(await scrollList.evaluate(el=>el.scrollTop>0));
+const footerAfter=await footer.boundingBox();
+assert.ok(Math.abs(footerBefore.y-footerAfter.y)<1,'footer stays in its own row');
+assert.ok((await scrollList.boundingBox()).y+(await scrollList.boundingBox()).height<=footerAfter.y+1,'materials cannot render below the button row');
+await longDialog.getByRole('searchbox',{name:'Найти материал'}).fill('Пуговицы');
+await longDialog.getByRole('button',{name:'Выбрать показанные',exact:true}).click();
+await longDialog.getByRole('searchbox',{name:'Найти материал'}).clear();
+assert.equal(await longDialog.locator('[data-assign-id]:checked').count(),1);
+await longDialog.getByRole('searchbox',{name:'Найти материал'}).fill('Пуговицы');
+await longDialog.getByRole('button',{name:'Выбрать все',exact:true}).click();
+await longDialog.getByRole('searchbox',{name:'Найти материал'}).clear();
+assert.equal(await longDialog.locator('[data-assign-id]:checked').count(),baselineMaterials+22);
+await longDialog.locator('#wh-assign-person').selectOption('p1');
+assert.equal(await longDialog.locator('[data-assign-id]:checked').count(),baselineMaterials,'bulk selection only targets the selected person');
+await longDialog.locator('[data-close]').click();
+await longDialog.waitFor({state:'detached'});
+d.materials.splice(baselineMaterials);
+await page.getByRole('button',{name:'Обновить данные'}).click();
 await page.setViewportSize({width:430,height:932});
 await page.getByRole('button',{name:'Назначить материалы',exact:true}).last().click();
 const assignments=page.locator('.wh-assign-dialog');

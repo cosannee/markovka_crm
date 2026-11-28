@@ -246,7 +246,7 @@ function assignForm(person){
   <label>Мастер<select id="wh-assign-person" required autofocus>${option('','Выберите мастера',state.owner)}${people.map(p=>option(p.id,p.name,state.owner)).join('')}</select></label>
   <div class="wh-assign-filters" hidden>
    <div class="wh-assign-filter-row"><input type="search" aria-label="Найти материал" placeholder="Поиск материала"><select aria-label="Категория назначения">${option('','Все категории','')}${categories.map(c=>option(c.id,c.name,'')).join('')}</select></div>
-   <div class="wh-assign-options"><label><input type="checkbox" data-assigned-only> Только назначенные</label><button type="button" class="btn" data-assign-visible>Назначить показанные</button></div>
+   <div class="wh-assign-options"><label><input type="checkbox" data-assigned-only> Только назначенные</label><button type="button" class="btn" data-assign-all title="Все активные материалы для выбранного мастера">Выбрать все</button><button type="button" class="btn" data-assign-visible hidden>Выбрать показанные</button></div>
   </div>
   <p class="wh-assign-count" aria-live="polite"></p>
  </div><div class="wh-assign-results"></div>`;
@@ -269,10 +269,13 @@ function assignForm(person){
  const filters=dlg.querySelector('.wh-assign-filters');
  const list=dlg.querySelector('.wh-assign-results');
  const selectVisible=dlg.querySelector('[data-assign-visible]');
+ const selectAll=dlg.querySelector('[data-assign-all]');
  const updateCount=()=>{
   const count=countChanges().length;
   dlg.querySelector('.wh-assign-count').textContent=count?'Изменений к сохранению: '+count:'';
   dlg.querySelector('[type=submit]').disabled=!count;
+  selectAll.disabled=!state.owner||!materials.some(m=>!values(state.owner,m.id).active);
+  selectVisible.hidden=state.assignedOnly||!(state.category||state.query.trim());
   selectVisible.disabled=state.assignedOnly||!eligible().some(m=>!values(state.owner,m.id).active);
  };
  const render=()=>{
@@ -303,6 +306,7 @@ function assignForm(person){
  filters.querySelector('[type=search]').oninput=e=>{state.query=e.target.value;render();};
  filters.querySelector('select').onchange=e=>{state.category=e.target.value;render();};
  filters.querySelector('[data-assigned-only]').onchange=e=>{state.assignedOnly=e.target.checked;render();};
+ selectAll.onclick=()=>{materials.forEach(m=>edit(m.id,{active:true}));render();};
  selectVisible.onclick=()=>{eligible().forEach(m=>edit(m.id,{active:true}));render();};
  list.oninput=e=>{
   const {assignId,minId}=e.target.dataset;
