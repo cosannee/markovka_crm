@@ -44,7 +44,7 @@ $old$;
     values(w.id,mid,s.id,uid,op,to_jsonb(b),jsonb_build_object('quantity',qty,'stock_level',level_value,'unit',m.unit),nullif(reason,''));
 $new$;
 begin
-  if strpos(command_source,next_block) = 0 then
+  if strpos(command_source,'level_value:=item->>''stock_level'';') = 0 then
     if strpos(command_source,previous_block) = 0 or strpos(command_source,'qty numeric; minimum_value numeric;') = 0 then
       raise exception 'Текущая версия записи остатков отличается от ожидаемой';
     end if;

@@ -94,6 +94,23 @@ await test('clothing fabric stock levels preserve exact amounts and protect conc
  assert.equal(latest.after_value.stock_level,'low');
  await db.exec('reset role');
 });
+await test('bouclé uses the same stock levels',async()=>{
+ const migration=fs.readFileSync(new URL('../warehouse/005-boucle-stock-levels.sql',import.meta.url),'utf8');
+ await db.exec(migration);
+ await db.exec(migration);
+ await db.exec(fs.readFileSync(new URL('../warehouse/004-clothing-fabric-levels.sql',import.meta.url),'utf8'));
+ await user(manager);
+ assert.equal((await read()).boucle_stock_level_supported,true);
+ const boucleCategory=(await cmd({op:'category',name:'Букле'})).id;
+ const fabric=(await cmd({op:'material',category_id:boucleCategory,name:'Букле белое',unit:'м'})).id;
+ await cmd({op:'assign',items:[{owner_id:master,material_id:fabric,active:true,minimum:null,version:0}]});
+ await cmd({op:'correct',warehouse_id:w.id,reason:'Пересчёт запасов',items:[{...line(fabric,undefined),stock_level:'high'}]});
+ await user(master);
+ const balance=(await read()).balances.find(b=>b.material_id===fabric);
+ assert.equal(balance.quantity,null);
+ assert.equal(balance.stock_level,'high');
+ await db.exec('reset role');
+});
 await test('migration refuses an existing warehouse',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/уже существует/);await db.exec('rollback');});
 await db.exec('alter schema crm_stock rename to stock_test_existing;alter table storage.objects disable row level security');
 await test('migration refuses unprotected photo storage',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/RLS storage.objects/);await db.exec('rollback');});

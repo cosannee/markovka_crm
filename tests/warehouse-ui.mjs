@@ -35,6 +35,7 @@ await page.setViewportSize({width:390,height:600});
 await page.getByRole('button',{name:'Обновить данные'}).click();
 await page.getByRole('button',{name:'Назначить материалы',exact:true}).last().click();
 const longDialog=page.locator('.wh-assign-dialog');
+await longDialog.locator('#wh-assign-person').selectOption('p2');
 const scrollList=longDialog.locator('.wh-assign-results');
 const footer=longDialog.locator('form>.wh-toolbar:last-child');
 const footerBefore=await footer.boundingBox();
@@ -79,6 +80,20 @@ await assignments.waitFor({state:'detached'});
 assert.deepEqual(calls.at(-1).p_payload,{op:'assign',items:[
  {owner_id:'p2',material_id:'m2',version:0,active:true,minimum:3},
  {owner_id:'p1',material_id:'m1',version:1,active:true,minimum:4}
+]});
+await page.getByRole('button',{name:'Назначить материалы',exact:true}).click();
+const copyDialog=page.locator('.wh-assign-dialog');
+await copyDialog.locator('#wh-assign-person').selectOption('p2');
+await copyDialog.getByRole('combobox',{name:'Как у другого мастера'}).selectOption('p1');
+await copyDialog.getByRole('button',{name:'Скопировать',exact:true}).click();
+assert.equal(await copyDialog.locator('[data-assign-id=m1]').isChecked(),true);
+assert.equal(await copyDialog.locator('[data-min-id=m1]').inputValue(),'2');
+assert.equal(await copyDialog.locator('[data-assign-id=m2]').isChecked(),true);
+await copyDialog.locator('button[type=submit]').click();
+await copyDialog.waitFor({state:'detached'});
+assert.deepEqual(calls.at(-1).p_payload,{op:'assign',items:[
+ {owner_id:'p2',material_id:'m1',version:0,active:true,minimum:2},
+ {owner_id:'p2',material_id:'m2',version:0,active:true,minimum:null}
 ]});
 await page.getByRole('button',{name:'Материалы',exact:true}).click();await page.getByRole('button',{name:'+ Добавить материал'}).click();await page.locator('dialog input[name=name]').fill('Тест');await page.locator('dialog input[name=sku]').fill('Н3');await page.locator('dialog button[type=submit]').click();await page.locator('dialog').waitFor({state:'detached'});assert.equal(calls.at(-1).p_payload.name,'Тест');
 const photoBytes=await page.evaluate(()=>{
@@ -171,9 +186,29 @@ assert.equal(await page.getByRole('button',{name:'Сохранить прове�
 assert.equal(await page.getByRole('button',{name:'Исправить',exact:true}).count(),0);
 await page.getByRole('button',{name:'Вернуться'}).click();
 assert.equal(calls.length,callsBefore);
+assert.equal(await page.getByRole('link',{name:/Закупить:.*муслин.*WB/}).getAttribute('href'),'https://www.wildberries.ru/catalog/123/detail.aspx?size=9');
+await page.getByRole('button',{name:'Обзор',exact:true}).click();
+d.warehouses.push({id:'w2',owner_id:'p2',interval_days:14,version:1});
+d.assignments.push({warehouse_id:'w2',material_id:'m1',active:true,minimum:1,version:1});
+d.balances.push({warehouse_id:'w2',material_id:'m1',quantity:0,version:1,checked_at:new Date().toISOString()});
+await page.getByRole('button',{name:'Обновить данные'}).click();
+const overviewRows=page.locator('.wh-overview-row');
+const shared=overviewRows.filter({hasText:'Тёмно-пудровый муслин'});
+await shared.getByRole('button',{name:/Даша 0 м/}).waitFor();
+await shared.getByRole('button',{name:/Вика 2 м/}).waitFor();
+await shared.getByRole('link',{name:/Закупить:.*WB/}).waitFor();
+await page.getByRole('checkbox',{name:/К закупке/}).check();
+assert.equal(await overviewRows.count(),1);
+await page.getByRole('checkbox',{name:/К закупке/}).uncheck();
+await page.getByRole('searchbox',{name:'Найти позицию на складе'}).fill('H10');
+assert.equal(await overviewRows.count(),1);
+assert.match(await overviewRows.first().textContent(),/Муслин в точку/);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+d.warehouses.pop();d.assignments.pop();d.balances.pop();
 admin=false;await page.reload();await page.getByRole('heading',{name:'Мой склад'}).waitFor();assert.equal(await page.getByRole('button',{name:'+ Добавить материал'}).count(),0);assert.equal(await page.getByRole('button',{name:'Исправить',exact:true}).count(),0);
 await page.screenshot({path:'/private/tmp/markovka-stock-test/master-compact.png',fullPage:true});
 d.stock_level_supported=true;
+d.boucle_stock_level_supported=true;
 d.sessions[0].required_ids.push('m3','mb');
 d.categories[0].name='Ткани одежда';
 await page.getByRole('button',{name:'Обновить данные'}).click();
@@ -182,12 +217,19 @@ await fabricLevel.waitFor();
 assert.equal(await fabricLevel.inputValue(),'normal','existing 2 m falls into the 1–2 m band');
 assert.equal(await page.locator('[data-stock-level=m3]').inputValue(),'high');
 assert.equal(await page.locator('[data-quantity=m2]').count(),1,'pieces still use exact counts');
-assert.equal(await page.locator('[data-quantity=mb]').count(),1,'bouclé still uses exact metres');
+assert.equal(await page.locator('[data-stock-level=mb]').count(),1,'bouclé also uses levels');
+const legend=page.locator('.wh-level-legend');
+assert.deepEqual(await legend.locator('dt').allTextContents(),['Очень мало','Мало','Нормально','Много']);
+assert.match(await legend.textContent(),/от 0,5 м, меньше 1 м/);
+await page.locator('[data-stock-level=mb]').selectOption('very_low');
 await fabricLevel.selectOption('low');
 assert.equal(await page.locator('[data-checked=m1]').isChecked(),true);
 await page.getByRole('button',{name:'Сохранить проверенные',exact:true}).first().click();
 await feedback.getByText('Успешно сохранено',{exact:true}).waitFor();
-assert.deepEqual(calls.at(-1).p_payload.items,[{material_id:'m1',version:2,assignment_version:1,material_version:1,stock_level:'low'}]);
+assert.deepEqual(calls.at(-1).p_payload.items,[
+ {material_id:'m1',version:2,assignment_version:1,material_version:1,stock_level:'low'},
+ {material_id:'mb',version:0,assignment_version:1,material_version:1,stock_level:'very_low'}
+]);
 d.balances[0].quantity=null;
 d.balances[0].stock_level='low';
 await feedback.getByRole('button',{name:'Закрыть'}).click();
