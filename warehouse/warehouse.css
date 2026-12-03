@@ -188,3 +188,27 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-guide summary{font-weight:700;cursor:pointer}
 .wh-guide ol{margin:6px 0 0;padding-inline-start:18px}
 .wh-guide li+li{margin-top:4px}
+
+#warehouse-root .wh-overview-tools{grid-template-columns:minmax(0,1fr) minmax(0,160px) auto}
+#warehouse-root .wh-overview-tools select{min-width:0}
+.wh-table-scroll{max-width:100%;overflow:auto;background:var(--card,#fff);border:1px solid var(--border,#dce4df);border-radius:8px}
+.wh-matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
+.wh-matrix th,.wh-matrix td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--border,#dce4df);min-width:94px;vertical-align:middle}
+.wh-matrix thead th{background:var(--bg2,#eef2ed);font-weight:700;white-space:nowrap}
+.wh-matrix tbody tr:last-child>*{border-bottom:0}
+.wh-matrix tr>th:first-child{position:sticky;left:0;z-index:1;min-width:135px;width:170px;max-width:170px;background:var(--card,#fff);box-shadow:1px 0 var(--border,#dce4df)}
+.wh-matrix thead tr>th:first-child{background:var(--bg2,#eef2ed)}
+.wh-matrix td:last-child{min-width:68px}
+.wh-matrix .wh-purchase{justify-content:flex-start}
+.wh-matrix td.wh-matrix-short{background:var(--red-bg,#fbe8e3);color:var(--red-ink,#8e3e30)}
+.wh-matrix td.wh-matrix-stale{background:var(--orange-bg,#faeedb);color:var(--orange-ink,#765011)}
+.wh-matrix .wh-stock-person{width:100%;text-align:left}
+.wh-matrix .wh-stock-person small{display:block;color:inherit;font-size:11px}
+.wh-purchase-preview{padding:0;margin:6px 0 10px;list-style:none}
+.wh-purchase-preview li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border,#dce4df);font-size:13px}
+.wh-purchase-preview small{display:block;color:var(--red-ink,#8e3e30);font-size:12px}
+@media(max-width:520px){
+ #warehouse-root .wh-overview-tools{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+ #warehouse-root .wh-overview-tools>input[type=search]{grid-column:1/-1}
+ .wh-matrix tr>th:first-child{width:130px;min-width:130px}
+}

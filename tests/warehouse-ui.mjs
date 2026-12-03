@@ -209,6 +209,13 @@ const shared=overviewRows.filter({hasText:'Тёмно-пудровый мусл�
 await shared.getByRole('button',{name:/Даша 0 м/}).waitFor();
 await shared.getByRole('button',{name:/Вика 2 м/}).waitFor();
 await shared.getByRole('link',{name:/Закупить:.*WB/}).waitFor();
+await page.getByRole('combobox',{name:'Мастер в таблице'}).selectOption('w2');
+await shared.getByRole('button',{name:/Даша 0 м/}).waitFor();
+assert.equal(await shared.getByRole('button',{name:/Вика 2 м/}).count(),0);
+await page.getByRole('combobox',{name:'Мастер в таблице'}).selectOption('');
+await shared.getByRole('button',{name:/Вика 2 м/}).waitFor();
+assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
 await page.getByRole('checkbox',{name:/К закупке/}).check();
 assert.equal(await overviewRows.count(),1);
 await page.getByRole('checkbox',{name:/К закупке/}).uncheck();

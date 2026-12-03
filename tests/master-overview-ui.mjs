@@ -20,9 +20,10 @@ try{
   saveTasks=async()=>true;
   window.mockResponses=[];window.rejectSubmit=true;
   sbFetch=async(url,opts)=>{
-   if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:false,people:[{id:'master-overview-test',name:'Света'}],
-    warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',checked_at:'2026-12-03T10:00:00Z'}],
-    materials:[],assignments:[],categories:[],sessions:[],lines:[],history:[]}),{status:200});
+   if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',people:[{id:'master-overview-test',name:'Света'}],
+    warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:1,checked_at:'2026-12-03T10:00:00Z'},{warehouse_id:'w1',material_id:'m2',quantity:12,checked_at:'2026-12-03T10:00:00Z'}],
+    materials:[{id:'m1',name:'Нитки',unit:'шт.',active:true,category_id:'c1'},{id:'m2',name:'Подкладка',unit:'м',active:true,category_id:'c1'}],
+    assignments:[{warehouse_id:'w1',material_id:'m1',active:true,minimum:2},{warehouse_id:'w1',material_id:'m2',active:true,minimum:2}],categories:[{id:'c1',name:'Ткани'}],sessions:[],lines:[],history:[]}),{status:200});
    const p=JSON.parse(opts.body);
    if(p.p_quantity!==undefined){
     if(window.rejectSubmit)return new Response(JSON.stringify({message:'Нет связи'}),{status:503});
@@ -65,9 +66,25 @@ try{
  assert.equal(await quantity.count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.evaluate(()=>{role='manager';orders=[];crmProfile={...crmProfile,role};renderTab('overview');});
+ const managerNav=page.getByRole('navigation',{name:'План и склад'});
+ await page.getByRole('heading',{name:'Текущая неделя',exact:true}).first().waitFor();
+ assert.equal(await page.locator('#next-week-panel').count(),0);
+ await managerNav.getByRole('button',{name:'Следующая неделя'}).click();
  await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).waitFor();
  await page.locator('.mw-manager li').filter({hasText:'Света'}).getByText('0 шт.').waitFor();
  assert.ok((await page.locator('.mw-manager time').textContent()).match(/\d{2}:\d{2}/));
+ await managerNav.getByRole('button',{name:/Склад/}).click();
+ const purchasePreview=page.getByRole('region',{name:'Склад: к закупке'});
+ await purchasePreview.getByText('Нитки',{exact:true}).waitFor();
+ assert.equal(await purchasePreview.getByText('Подкладка',{exact:true}).count(),0);
+ await purchasePreview.getByRole('button',{name:'Все позиции к закупке · 1'}).click();
+ const warehouse=page.locator('#warehouse-root');
+ await warehouse.getByRole('table').waitFor();
+ assert.equal(await warehouse.getByRole('checkbox',{name:/К закупке/}).isChecked(),true);
+ assert.equal(await warehouse.getByRole('rowheader',{name:'Подкладка'}).count(),0);
+ await warehouse.getByRole('checkbox',{name:/К закупке/}).uncheck();
+ await warehouse.getByRole('rowheader',{name:'Подкладка'}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.evaluate(()=>{
   role='director';masterName=null;crmProfile={...crmProfile,role,name:'Даша'};
   orders=[{id:'pack',master:'Даша',status:'ready',closed:true,items:[{count:5}]},

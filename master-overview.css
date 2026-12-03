@@ -37,3 +37,7 @@
 .mw-tasks li+li{border-top:1px solid var(--border)}
 .mw-tasks label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}
 .mw-tasks input{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
+.manager-overview-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.manager-overview-tabs .btn[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.manager-stock-count:not(:empty){border-radius:8px;padding:1px 5px;background:var(--red-bg);color:var(--red-ink)}
+#overview-stock-preview{margin:0 0 12px}

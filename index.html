@@ -586,8 +586,8 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
-<link rel="stylesheet" href="warehouse/warehouse.css?v=stock-guide-v5">
-<link rel="stylesheet" href="master-overview.css?v=master-week-v3">
+<link rel="stylesheet" href="warehouse/warehouse.css?v=stock-table-v6">
+<link rel="stylesheet" href="master-overview.css?v=master-week-v4">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -2216,7 +2216,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=stock-guide-v5').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=stock-table-v6').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2233,9 +2233,16 @@ function renderTab(t){
   else if(t==='sdek')m.innerHTML=tplSdek();
   else if(t==='overview'){
     m.innerHTML=(role==='master'||role==='director')?'<section id="master-week-root" aria-label="Обзор мастера"></section>':tplWeekOverview();
-    if(role==='manager'&&!isPreviewMode)m.insertAdjacentHTML('afterbegin','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
+    if(role==='manager'&&!isPreviewMode){
+      if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
+      const stockRoot=document.getElementById('overview-stock-preview');
+      const badge=document.getElementById('overview-stock-count');
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=stock-table-v6').then(function(){
+        CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';});
+      }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
+    }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-week-v3').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=master-week-v4').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
@@ -3141,11 +3148,11 @@ function overviewBucket(o){
   return '';
 }
 function overviewOrders(){return orders.filter(function(o){return overviewMaster==='all'||o.master===overviewMaster;});}
-function overviewWeekBounds(now){
+function overviewWeekBounds(now,offset=overviewWeekOffset){
   // Владивосток: UTC+10, понедельник 00:00 — следующий понедельник 00:00.
   var shifted=new Date((now==null?Date.now():now)+10*3600000);
   var day=(shifted.getUTCDay()+6)%7;
-  var start=Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),shifted.getUTCDate()-day+overviewWeekOffset*7)-10*3600000;
+  var start=Date.UTC(shifted.getUTCFullYear(),shifted.getUTCMonth(),shifted.getUTCDate()-day+offset*7)-10*3600000;
   return {start:start,end:start+7*86400000};
 }
 function overviewDate(ts){return new Date(ts).toLocaleDateString('ru-RU',{timeZone:'Asia/Vladivostok',day:'numeric',month:'short'});}
@@ -3229,8 +3236,25 @@ async function setOverviewPersonalDone(id,done){
   renderTab('overview');
   if(!ok)toast('Не удалось синхронизировать задачу. Проверьте связь.');
 }
+var managerOverviewSection='current';
+function selectManagerOverview(section){
+ if(role!=='manager'||!['current','next','stock'].includes(section))return;
+ managerOverviewSection=section;
+ renderTab('overview');
+ document.querySelector('.manager-overview-tabs [aria-pressed="true"]')?.focus({preventScroll:true});
+}
+function managerOverviewNav(){
+ var tabs=[['current','Текущая неделя'],['next','Следующая неделя'],['stock','Склад']];
+ return '<nav class="manager-overview-tabs" aria-label="План и склад">'+tabs.map(function(entry){
+  return '<button type="button" class="btn btn-sm btn-secondary" aria-pressed="'+(managerOverviewSection===entry[0])+'" data-section="'+entry[0]+'" onclick="selectManagerOverview(this.dataset.section)">'+entry[1]+(entry[0]==='stock'?' <span id="overview-stock-count" class="manager-stock-count"></span>':'')+'</button>';
+ }).join('')+'</nav>';
+}
 function tplWeekOverview(){
   if(!canSeeOverview())return '';
+  var nav=role==='manager'?managerOverviewNav():'';
+  var stockPreview=role==='manager'?'<section id="overview-stock-preview" class="mw-panel" aria-label="Склад: к закупке"'+(managerOverviewSection==='stock'?'':' hidden')+'><p role="status">Загружаем список к закупке…</p></section>':'';
+  if(role==='manager'&&managerOverviewSection==='stock')return nav+stockPreview;
+  if(role==='manager'&&managerOverviewSection==='next')return nav+tplDashboardSummary(orders,'next')+stockPreview;
   var list=overviewOrders(),groups={shipping:[],unpaid:[],waybill:[],production:[],check:[]};
   list.forEach(function(o){var key=overviewBucket(o);if(key)groups[key].push(o);});
   var attention=list.filter(function(o){var key=overviewBucket(o);return key&&(overviewGroup==='all'?(key!=='production'||!!overviewIssue(o)):key===overviewGroup);});
@@ -3240,7 +3264,7 @@ function tplWeekOverview(){
   var productionDue=groups.production.reduce(function(s,o){return s+Math.max(0,orderTotal(o)-(parseFloat(o.prepaid)||0));},0);
   var masterOptions='<option value="all">Все мастера</option>';
   Array.from(new Set(orders.map(function(o){return o.master;}).filter(Boolean))).sort().forEach(function(m){masterOptions+='<option value="'+uiText(m)+'"'+(overviewMaster===m?' selected':'')+'>'+uiText(m)+'</option>';});
-  var html=tplOverviewPersonalTasks()+'<details class="overview-tools"><summary><span>Производство и загрузка</span><small>'+groups.production.length+' в работе</small></summary><div class="overview-tools-body">'+tplProductionBoard(list)+tplDashboardSummary(list)+'</div></details>'
+  var html=tplOverviewPersonalTasks()+'<details class="overview-tools"><summary><span>Производство и загрузка</span><small>'+groups.production.length+' в работе</small></summary><div class="overview-tools-body">'+tplProductionBoard(list)+'</div></details>'
     +'<details class="overview-tools"><summary><span>Оплаты и отправки</span><small>'+(groups.shipping.length+groups.unpaid.length+groups.waybill.length)+' заказов</small></summary><div class="overview-tools-body"><div class="overview-grid">';
   ['shipping','unpaid','waybill','production'].forEach(function(key){
     html+='<button type="button" class="overview-tile'+(overviewGroup===key?' selected':'')+'" aria-pressed="'+(overviewGroup===key)+'" data-group="'+key+'" onclick="setOverviewFilter(\'group\',this.dataset.group)">'
@@ -3275,7 +3299,7 @@ function tplWeekOverview(){
   if(attention.length)html+='</div>';
   if(attention.length>overviewLimit)html+='<button class="btn btn-secondary btn-full" style="margin-top:8px" onclick="overviewLimit+=5;renderTab(\'overview\')">Показать ещё '+Math.min(5,attention.length-overviewLimit)+'</button>';
   if(overviewLimit>5&&attention.length<=overviewLimit)html+='<button class="btn btn-ghost btn-full attention-more-count" onclick="overviewLimit=5;renderTab(\'overview\');document.getElementById(\'overview-attention\')?.scrollIntoView({block:\'start\'})">Свернуть список</button>';
-  return '<section class="overview-priority">'+html+'</section>'+overviewRest;
+  return nav+tplDashboardSummary(list,'current')+'<section class="overview-priority">'+html+'</section>'+overviewRest+stockPreview;
 }
 
 function sdekExportText(){
@@ -7959,7 +7983,7 @@ function tplWeeklyAnalytics(){
 // Compact current workload and a persistent, week-specific capacity plan.
 var CAPACITY_KIND='capacity_plan';
 function capacityWeek(){
-  var b=overviewWeekBounds(),start=b.end,end=b.end+7*86400000-1;
+  var b=overviewWeekBounds(Date.now(),0),start=b.end,end=b.end+7*86400000-1;
   return {start:start,end:end,key:new Date(start+10*3600000).toISOString().slice(0,10),label:overviewDate(start)+' — '+overviewDate(end)};
 }
 function capacityRows(){return tasks.filter(function(t){return t&&t.kind===CAPACITY_KIND;});}
@@ -8045,7 +8069,7 @@ function nextWeekFinanceHtml(data){
   h+='<p class="next-finance-note">Прогноз по текущим параметрам заказов и ставкам; авансы не вычтены.'+(data.unassignedToys?' '+data.unassignedToys+' '+pluralIgrushka(data.unassignedToys)+' без мастера пока не включены в расчёт.':'')+' Свободные места в плане не включены.</p></div>';
   return h;
 }
-function tplDashboardSummary(list){
+function tplDashboardSummary(list,part){
   if(!canSeeOverview())return '';
   var d=dashboardData(orders),assigned=capacityAssigned(),caps=capacityValues(),plan=capacityPlan(),w=capacityWeek();
   var nextFinance=nextWeekFinanceData(assigned);
@@ -8057,12 +8081,14 @@ function tplDashboardSummary(list){
       +'<div><small>Следующая неделя · '+uiText(w.label)+'</small><strong>'+nextFinance.toys+(plan?' / '+totalCap:'')+' '+pluralIgrushka(nextFinance.toys)+'</strong><span>ЗП мастеров по назначенным: <b>'+fmt(nextFinance.master)+'</b></span></div>'
       +'</div><details class="dash-wages"><summary><span>План ЗП мастеров<small>Осталось выдать при выполнении текущего плана</small></span><b>'+fmt(masterLeft)+'</b></summary>'+finWagePlan(d.active)+'</details></section>';
   }
-  var h='<section class="dash-summary" aria-label="Текущая рабочая неделя"><div class="dash-metrics">'
+  var currentWeek=overviewWeekBounds(Date.now(),0);
+  var h='<section class="dash-summary" aria-label="Текущая рабочая неделя"><div class="cap-head"><div><h2>Текущая неделя</h2><p>'+uiText(overviewDate(currentWeek.start)+' — '+overviewDate(currentWeek.end-1))+'</p></div></div><div class="dash-metrics">'
    +'<div><small>Текущий план</small><strong>'+d.toys+' '+pluralIgrushka(d.toys)+'</strong><span>Заказов: '+d.active.length+'</span></div>'
    +'<div><small>Ждём от клиентов</small><strong>'+fmt(d.due)+'</strong><span>Остаток оплаты</span></div>'
    +'<div><small>Осталось выплатить по плану</small><strong>'+fmt(d.wages)+'</strong><span>COO не выплачено: '+fmt(d.coo)+' · '+d.cooOrders.length+' '+pluralZakaz(d.cooOrders.length)+'</span></div></div>'
    +'<div class="dash-links"><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Моя неделя</button><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'sdek\')">СДЭК</button><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'stats\')">Финансы</button></div></section>';
-  h+='<section id="next-week-panel" class="cap-summary" aria-label="План следующей недели"><div class="cap-head"><div><h2>Следующая неделя</h2><p>'+uiText(w.label)+'</p></div><button class="btn btn-sm btn-secondary" onclick="openCapacityPlan()">'+(plan?'Изменить план':'Настроить план')+'</button></div>'
+  var currentSummary=h;
+  h='<section id="next-week-panel" class="cap-summary" aria-label="План следующей недели"><div class="cap-head"><div><h2>Следующая неделя</h2><p>'+uiText(w.label)+'</p></div><button class="btn btn-sm btn-secondary" onclick="openCapacityPlan()">'+(plan?'Изменить план':'Настроить план')+'</button></div>'
    +'<div class="next-tabs" role="tablist" aria-label="План следующей недели"><button type="button" role="tab" id="next-toys-tab" aria-controls="next-toys-pane" aria-selected="'+(overviewNextView==='toys')+'" data-next-tab="toys" onclick="setOverviewNextView(\'toys\')">Игрушки</button><button type="button" role="tab" id="next-finance-tab" aria-controls="next-finance-pane" aria-selected="'+(overviewNextView==='finance')+'" data-next-tab="finance" onclick="setOverviewNextView(\'finance\')">Зарплаты · '+fmt(nextFinance.total)+'</button></div>'
    +'<div id="next-toys-pane" role="tabpanel" aria-labelledby="next-toys-tab" data-next-pane="toys"'+(overviewNextView==='toys'?'':' hidden')+'>';
   if(plan){var pct=totalCap?Math.min(100,assignedKnown/totalCap*100):0;h+='<div class="cap-total"><div><b>'+assignedKnown+' / '+totalCap+'</b><span>игрушек назначено · '+assigned.assignedOrders+' '+pluralZakaz(assigned.assignedOrders)+'</span></div><div><b>'+find+'</b><span>игрушек ещё найти</span></div>'+(assigned.unassignedToys?'<div><b>'+assigned.unassignedToys+'</b><span>игрушек ждут назначения</span></div>':'')+(over?'<div><b>'+over+'</b><span>игрушек сверх плана</span></div>':'')+'</div><div class="cap-overall" role="progressbar" aria-label="Общий план игрушек следующей недели" aria-valuemin="0" aria-valuemax="'+totalCap+'" aria-valuenow="'+Math.min(assignedKnown,totalCap)+'"><i style="width:'+pct+'%"></i></div>';}
@@ -8071,11 +8097,25 @@ function tplDashboardSummary(list){
   var nextWeekOrders=orders.filter(function(o){return o.status==='nextweek';});
   if(canManageOrders()&&nextWeekOrders.length)h+='<button type="button" class="btn btn-primary btn-full" style="margin-top:14px;justify-content:center" onclick="moveNextWeekToWork()">Перевести план в работу · '+nextWeekOrders.length+' '+pluralZakaz(nextWeekOrders.length)+'</button>';
   h+='</section>';
+  if(part==='next'){
+    h+='<section class="dash-load" aria-label="Назначения мастерам на следующую неделю"><div class="overview-toolbar"><h2>План по мастерам</h2></div><div class="load-grid">';
+    MASTERS.forEach(function(name){
+      var list=assigned.map[name]||[],n=finSum(list,orderQty),limit=Math.max(0,parseInt(caps[name])||0);
+      h+='<article class="load-tile"><div class="load-title"><b>'+uiText(name)+'</b></div><button class="load-next" data-master="'+uiText(name)+'" onclick="dashboardMaster(this.dataset.master,\'nextweek\')"><span>Назначено <b>'+n+(plan?' / '+limit:'')+' шт.</b></span><small>'+list.length+' '+pluralZakaz(list.length)+(plan?' · '+(n>limit?'сверх плана '+(n-limit)+' шт.':'свободно '+(limit-n)+' шт.'):'')+'</small></button>'+capacityCells(n,limit)+'</article>';
+    });
+    return h+'</div></section>';
+  }
+  h=part==='current'?currentSummary+'<details class="overview-tools"><summary><span>Загрузка мастеров</span><small>'+d.toys+' шт.</small></summary><div class="overview-tools-body">':currentSummary+h;
   h+='<section class="dash-load" aria-label="Загрузка мастеров в игрушках"><div class="overview-toolbar"><h2>Загрузка мастеров</h2><span class="cap-legend"><i></i> готово игрушек из текущего плана</span></div><div class="load-grid">';
   var people=d.people.slice().sort(function(a,b){return MASTERS.indexOf(a.name)-MASTERS.indexOf(b.name);});
-  people.forEach(function(p){var nextOrders=assigned.map[p.name]||[],next=finSum(nextOrders,orderQty),limit=Math.max(0,parseInt(caps[p.name])||0),left=Math.max(0,limit-next);
+  people.forEach(function(p){
+    if(part==='current'){
+      h+='<article class="load-tile"><div class="load-title"><b>'+uiText(p.name)+'</b><button class="load-link" data-master="'+uiText(p.name)+'" onclick="dashboardMaster(this.dataset.master,\'work\')">'+p.toys+' шт.</button></div><div class="load-now"><span>Готово '+p.ready+' из '+p.toys+' игрушек</span>'+capacityCurrentBar(p)+'</div></article>';
+      return;
+    }
+    var nextOrders=assigned.map[p.name]||[],next=finSum(nextOrders,orderQty),limit=Math.max(0,parseInt(caps[p.name])||0),left=Math.max(0,limit-next);
     h+='<article class="load-tile"><div class="load-title"><b>'+uiText(p.name)+'</b><button class="load-link" data-master="'+uiText(p.name)+'" onclick="dashboardMaster(this.dataset.master,\'work\')">Сейчас '+p.toys+' шт.</button></div><div class="load-now"><span>Готово '+p.ready+' из '+p.toys+' игрушек</span>'+capacityCurrentBar(p)+'</div><button class="load-next" data-master="'+uiText(p.name)+'" onclick="dashboardMaster(this.dataset.master,\'nextweek\')"><span>След. неделя <b>'+next+(plan?' / '+limit:'')+' шт.</b></span><small>'+nextOrders.length+' '+pluralZakaz(nextOrders.length)+' · '+(plan?(next>limit?'сверх плана '+(next-limit)+' шт.':'свободно '+left+' шт.'):'план не задан')+'</small>'+capacityCells(next,plan?limit:next)+'</button></article>';});
-  h+='</div></section><details class="dash-wages"><summary><span>План зарплат, включая COO<small>Осталось выдать при выполнении плана</small></span><b>'+fmt(d.left)+'</b></summary>'+finWagePlan(d.active)+'</details>';
+  h+='</div></section>'+(part==='current'?'</div></details>':'')+'<details class="dash-wages"><summary><span>План зарплат, включая COO<small>Осталось выдать при выполнении плана</small></span><b>'+fmt(d.left)+'</b></summary>'+finWagePlan(d.active)+'</details>';
   return h;
 }
 

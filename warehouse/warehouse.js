@@ -23,7 +23,7 @@ const fmt=n=>n==null?'Не проверено':Number(n).toLocaleString('ru-RU')
 const shortDate=s=>new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
 const date=s=>s?new Date(s).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'Ещё не было';
 let data=null,view='overview',selected='',error='',loading=false,busy=false,pending=null,draft={},search='',category='',includeArchive=false,older=[],ownerKey='';
-let editingStock='';
+let editingStock='', overviewWarehouse='', purchaseOnMount=false;
 let previewMaster=false,saveNotice=null,overviewSearch='',onlyPurchases=false;
 const collapsedGroups=new Set();
 const host=()=>document.querySelector('#warehouse-root');
@@ -79,7 +79,7 @@ async function load(reconcile=false){
  }catch(e){if(key===ownerKey)error='Склад пока недоступен. '+e.message;}
  finally{if(key===ownerKey){loading=false;paint();}}
 }
-async function mount(){const key=crmProfile?.id||crmProfile?.user_id||'';if(key!==ownerKey){data=null;pending=null;draft={};editingStock='';saveNotice=null;overviewSearch='';onlyPurchases=false;collapsedGroups.clear();previewMaster=false;busy=false;loading=false;older=[];ownerKey=key;}const h=host();if(!h)return;h.onclick=click;h.oninput=input;h.onchange=change;h.addEventListener('toggle',rememberGroup,true);paint();try{const restored=await pendingStore('get');if(key!==ownerKey)return;if(!busy){pending=restored||null;recoverInventoryDraft(pending);if(pending&&(pending.queuedItems||pending.payload.op==='inventory')){selected=pending.payload.warehouse_id;view='masters';}}}catch(e){if(key!==ownerKey)return;error=e.message;}paint();load();}
+async function mount(){const key=crmProfile?.id||crmProfile?.user_id||'';if(key!==ownerKey){data=null;pending=null;draft={};editingStock='';saveNotice=null;overviewSearch='';overviewWarehouse='';onlyPurchases=false;collapsedGroups.clear();previewMaster=false;busy=false;loading=false;older=[];ownerKey=key;}if(purchaseOnMount){view='overview';overviewSearch='';overviewWarehouse='';onlyPurchases=true;purchaseOnMount=false;}const h=host();if(!h)return;h.onclick=click;h.oninput=input;h.onchange=change;h.addEventListener('toggle',rememberGroup,true);paint();try{const restored=await pendingStore('get');if(key!==ownerKey)return;if(!busy){pending=restored||null;recoverInventoryDraft(pending);if(pending&&(pending.queuedItems||pending.payload.op==='inventory')){selected=pending.payload.warehouse_id;view='masters';}}}catch(e){if(key!==ownerKey)return;error=e.message;}paint();load();}
 function rememberGroup(e){
  const group=e.target;
  if(!group.dataset?.whGroup||!group.isConnected||group.dataset.filtered)return;
@@ -121,44 +121,88 @@ function needsPurchase(balance,assignment){
  if(balance.stock_level)return assignment.minimum==null&&['very_low','low'].includes(balance.stock_level);
  return Number(balance.quantity)===0;
 }
-function overviewRows(){
- const byMaterial=new Map();
- for(const w of data.warehouses){
-  for(const {a,m,b} of rows(w)){
-   if(!byMaterial.has(m.id))byMaterial.set(m.id,[]);
-   byMaterial.get(m.id).push({w,a,b,short:needsPurchase(b,a)&&(!purchaseFor(w,m)||!!purchaseFor(w,m).received_at)});
-  }
+function stockIndex(stock){
+ const people=new Map(stock.people.map(p=>[p.id,p.name]));
+ const warehouses=stock.warehouses.map(w=>({...w,name:people.get(w.owner_id)||'Мастер'}))
+  .sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+ const byMaterial=new Map(stock.materials.filter(m=>m.active).map(m=>[m.id,{m,byWarehouse:new Map()}]));
+ const balances=new Map(stock.balances.map(b=>[b.warehouse_id+':'+b.material_id,b]));
+ const purchases=new Map((stock.purchases||[]).map(p=>[p.warehouse_id+':'+p.material_id,p]));
+ for(const a of stock.assignments){
+  if(!a.active)continue;
+  const entry=byMaterial.get(a.material_id);
+  if(!entry)continue;
+  const key=a.warehouse_id+':'+a.material_id;
+  const b=balances.get(key),p=purchases.get(key);
+  entry.byWarehouse.set(a.warehouse_id,{a,b,p,short:needsPurchase(b,a)&&(!p||!!p.received_at)});
  }
+ return {warehouses,entries:[...byMaterial.values()].sort((a,b)=>compareMaterials(a.m,b.m))};
+}
+function overviewRows(matrix=stockIndex(data)){
+ const warehouses=matrix.warehouses.filter(w=>!overviewWarehouse||w.id===overviewWarehouse);
  const query=overviewSearch.trim().toLowerCase().replace(/^[hн№]\s*(?=\d)/u,'н');
- const materials=data.materials.filter(m=>m.active&&`${m.name} ${m.sku}`.toLowerCase().includes(query)&&
-  (!onlyPurchases||byMaterial.get(m.id)?.some(r=>r.short))).sort(compareMaterials);
+ const materials=matrix.entries.filter(({m,byWarehouse})=>`${m.name} ${m.sku}`.toLowerCase().includes(query)&&
+  (!overviewWarehouse||byWarehouse.has(overviewWarehouse))&&(!onlyPurchases||warehouses.some(w=>byWarehouse.get(w.id)?.short)));
  if(!materials.length)return '<p class="wh-empty">'+(onlyPurchases?'Нет остатков к пополнению.':'Материалы не найдены.')+'</p>';
+ const head='<thead><tr><th scope="col">Материал</th>'+warehouses.map(w=>`<th scope="col">${escape(w.name)}</th>`).join('')+'<th scope="col">Закупка</th></tr></thead>';
  return orderedCategories().map(c=>{
-  const group=materials.filter(m=>m.category_id===c.id);
+  const group=materials.filter(({m})=>m.category_id===c.id);
   if(!group.length)return '';
-  return groupStart(c,group.length,'overview',!!query||onlyPurchases)+'<div class="wh-list">'+group.map(m=>{
-   const stock=(byMaterial.get(m.id)||[]).sort((x,y)=>own(x.w).localeCompare(own(y.w),'ru'));
-   return `<article class="wh-overview-row"><div class="wh-overview-title"><b>${escape(m.name)}</b>${procurement(m,true)}</div>
-    ${stock.length?`<ul class="wh-overview-stock">${stock.map(({w,a,b,short})=>{
-     const display=status(b,a,w.interval_days),label=short?'К закупке':display==='stale'?'Пора проверить':'';
-     return `<li class="${short?'wh-stock-status wh-status-low':display==='stale'?'wh-stock-status wh-status-stale':''}">
-      <button type="button" class="wh-stock-person" data-action="select" data-id="${w.id}" title="${escape([label,b&&'Проверено '+date(b.checked_at)].filter(Boolean).join(' · '))}">
-       ${escape(own(w))} <strong>${escape(balanceText(b,m.unit))}</strong>${label?`<span class="wh-visually-hidden">, ${label}</span>`:''}</button>${purchaseLabel(purchaseFor(w,m))}</li>`;
-    }).join('')}</ul>`:'<p class="wh-stock-meta">Мастерам не назначено</p>'}</article>`;
-  }).join('')+'</div></details>';
+  return groupStart(c,group.length,'overview',!!query||onlyPurchases||!!overviewWarehouse)+
+   `<div class="wh-table-scroll" role="region" aria-label="Остатки: ${escape(c.name)}" tabindex="0"><table class="wh-matrix">${head}<tbody>`+
+   group.map(({m,byWarehouse})=>{
+    const cells=warehouses.map(w=>{
+     const stock=byWarehouse.get(w.id);
+     if(!stock)return '<td><span aria-label="Не назначено">—</span></td>';
+     const {a,b,p,short}=stock;
+     const stale=status(b,a,w.interval_days)==='stale';
+     const label=short?'К закупке':stale?'Пора проверить':'';
+     return `<td class="${short?'wh-matrix-short':stale?'wh-matrix-stale':''}"><button type="button" class="wh-stock-person" data-action="select" data-id="${w.id}" data-material="${m.id}"
+      aria-label="${escape(w.name+' '+balanceText(b,m.unit)+(label?', '+label:''))}">
+      <strong>${escape(balanceText(b,m.unit))}</strong>${label?`<small>${label}</small>`:''}</button>${purchaseLabel(p)}</td>`;
+    }).join('');
+    return `<tr class="wh-overview-row"><th scope="row">${escape(m.name)}</th>${cells}<td>${procurement(m,true)||'—'}</td></tr>`;
+   }).join('')+'</tbody></table></div></details>';
  }).join('');
 }
 function overview(){
  const all=data.warehouses.flatMap(w=>rows(w).map(r=>({...r,w})));
- const count=new Set(all.filter(({b,a,w,m})=>needsPurchase(b,a)&&(!purchaseFor(w,m)||!!purchaseFor(w,m).received_at)).map(({m})=>m.id)).size;
+ const matrix=stockIndex(data);
+ const count=matrix.entries.filter(({byWarehouse})=>matrix.warehouses.some(w=>(!overviewWarehouse||w.id===overviewWarehouse)&&byWarehouse.get(w.id)?.short)).length;
  return `<section class="wh-panel wh-overview-summary">${coverage(all)}</section>
  <div class="wh-overview-tools"><input id="wh-overview-search" type="search" aria-label="Найти позицию на складе" placeholder="Название или артикул" value="${escape(overviewSearch)}">
+ <select id="wh-overview-warehouse" aria-label="Мастер в таблице">${option('','Все мастера',overviewWarehouse)}${matrix.warehouses.map(w=>option(w.id,w.name,overviewWarehouse)).join('')}</select>
  <label class="wh-check"><input id="wh-purchases-only" type="checkbox" ${onlyPurchases?'checked':''}> К закупке · ${count}</label></div>
- <div id="wh-overview-list">${overviewRows()}</div>
+ <div id="wh-overview-list">${overviewRows(matrix)}</div>
  <div class="wh-overview-actions">${button('Назначить материалы','assign')}</div><details class="wh-overview-people"><summary>Склады мастеров</summary><div class="wh-list">${data.people.map(p=>{
    const w=data.warehouses.find(w=>w.owner_id===p.id);
    return `<article class="wh-person-row"><div><b>${escape(p.name)}</b><p>${w?escape(summary(w)):'Материалы ещё не назначены'}</p></div>${w?button('Открыть остатки','select',`data-id="${w.id}"`):button('Назначить материалы','assign',`data-person="${p.id}"`)}</article>`;
  }).join('')}</div></details>`;
+}
+let purchasePreviewRequest=null;
+function openPurchases(){
+ purchaseOnMount=true;
+ navigateApp('warehouse');
+}
+async function mountPurchasePreview(root,onCount){
+ if(!root.isConnected||role!=='manager'||isPreviewMode)return;
+ root.innerHTML='<div class="mw-heading"><h2>К закупке</h2><button type="button" class="btn btn-sm btn-secondary" data-open-stock>Открыть склад</button></div><div data-preview-stock role="status">Загружаем остатки…</div>';
+ root.querySelector('[data-open-stock]').onclick=()=>navigateApp('warehouse');
+ const content=root.querySelector('[data-preview-stock]');
+ try{
+  if(!purchasePreviewRequest)purchasePreviewRequest=rpc('crm_stock_read',{}).finally(()=>{purchasePreviewRequest=null;});
+  const stock=await purchasePreviewRequest;
+  if(!root.isConnected||!stock.admin)return;
+  const matrix=stockIndex(stock);
+  const items=matrix.entries.map(({m,byWarehouse})=>({m,needed:matrix.warehouses.filter(w=>byWarehouse.get(w.id)?.short).map(w=>({w,b:byWarehouse.get(w.id).b}))})).filter(row=>row.needed.length);
+  onCount(items.length);
+  content.removeAttribute('role');
+  if(!items.length){content.innerHTML='<p class="mw-muted">Сейчас нет позиций к закупке.</p>';return;}
+  content.innerHTML='<ul class="wh-purchase-preview">'+items.slice(0,6).map(({m,needed})=>
+   `<li><div><b>${escape(m.name)}</b><small>${needed.map(({w,b})=>escape(w.name+' · '+balanceText(b,m.unit))).join('; ')}</small></div>${procurement(m,true)}</li>`).join('')+
+   `</ul><button type="button" class="btn btn-sm btn-secondary" data-show-purchases>Все позиции к закупке · ${items.length}</button>`;
+  content.querySelector('[data-show-purchases]').onclick=openPurchases;
+ }catch(e){if(root.isConnected)content.textContent='Не удалось загрузить список к закупке.';}
 }
 function catalog(){
  return `<div class="wh-catalog-tools">
@@ -455,6 +499,7 @@ function input(e){
 }
 function change(e){
  const field=e.target;
+ if(field.id==='wh-overview-warehouse'){overviewWarehouse=field.value;paint();host().querySelector('#wh-overview-warehouse')?.focus();}
  if(field.id==='wh-purchases-only'){onlyPurchases=field.checked;el('overview-list').innerHTML=overviewRows();}
  if(field.id==='wh-archive'){includeArchive=field.checked;paint();}
  if(field.id==='wh-category'){category=field.value;paint();}
@@ -554,7 +599,16 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
    if(Object.keys(draft).length&&!confirm('Перейти к другому складу без сохранения введённых значений?'))return;
    selected=btn.dataset.id;draft={};editingStock='';
   }
-  view='masters';paint();
+  view='masters';
+  const material=btn.dataset.material;
+  const entry=material&&data.materials.find(m=>m.id===material);
+  if(entry)collapsedGroups.delete(selected+':'+entry.category_id);
+  paint();
+  if(entry){
+   const target=host().querySelector(`[data-action="edit-stock"][data-id="${CSS.escape(material)}"],[data-action="correct"][data-id="${CSS.escape(material)}"]`);
+   target?.scrollIntoView({block:'center'});
+   target?.focus({preventScroll:true});
+  }
  }
  if(a==='material')materialForm(btn.dataset.id);
  if(a==='assign')assignForm(btn.dataset.person);
@@ -603,6 +657,6 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
   if(a==='save'&&!saveNotice&&!pending)saveNotice={type:'error',title:'Остатки не сохранены',text:err.message};
   paint();
  }}
- global.CrmWarehouse={mount,number,status,escape};
+ global.CrmWarehouse={mount,mountPurchasePreview,number,status,escape};
  global.addEventListener?.('beforeunload',e=>{if(pending||Object.keys(draft).length){e.preventDefault();e.returnValue='';}});
 })(globalThis);
