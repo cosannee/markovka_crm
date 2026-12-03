@@ -5,6 +5,7 @@ const browser=await chromium.launch({headless:true,executablePath:'/Applications
 try{
  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
  const types={'/':'text/html','/master-overview.js':'text/javascript','/master-overview.css':'text/css'};
+ await page.clock.setFixedTime(new Date('2026-12-04T13:59:59Z'));
  await page.route('http://127.0.0.1:4173/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(!types[path])return route.fulfill({status:404,body:''});
@@ -15,7 +16,7 @@ try{
  await page.evaluate(()=>{
   role='master';realRole='master';masterName='Света';isPreviewMode=false;initialDataPending=false;initialDataError=false;
   crmProfile={id:'master-overview-test',role,name:'Света',masterName};crmSession={access_token:'test'};
-  orders=[{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',master:'Света',status:'ready',items:[{count:1}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[];finance=[];
+  orders=[{id:'old',master:'Света',status:'archived',prevStatus:'sent',readyAt:Date.parse('2026-11-29T12:00:00Z'),sentAt:Date.parse('2026-11-30T12:00:00Z'),items:[{count:3}]},{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',master:'Света',status:'ready',items:[{count:1}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[];finance=[];
   window.mockResponses=[];window.rejectSubmit=true;
   sbFetch=async(_url,opts)=>{
    const p=JSON.parse(opts.body);
@@ -29,6 +30,10 @@ try{
   renderTab('overview');
  });
  await page.getByText('Послание от Марковки',{exact:true}).waitFor();
+ assert.equal(await page.locator('.mw-wrap > :first-child').getAttribute('class'),'mw-letter');
+ await page.getByRole('heading',{name:'Привет, Света!'}).waitFor();
+ assert.match(await page.locator('.mw-letter time').textContent(),/пятница, 4 декабря 2026/);
+ await page.getByText(/Ответ до пятницы.*23:59 по Владивостоку/).waitFor();
  assert.equal(await page.locator('.mw-progress strong').textContent(),'1 из 3');
  assert.deepEqual(await page.locator('#tabs-bar .tab:visible').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
  const quantity=page.getByRole('spinbutton',{name:'Сколько игрушек готовы взять?'});
@@ -39,6 +44,11 @@ try{
  await page.evaluate(()=>window.rejectSubmit=false);
  await page.getByRole('button',{name:'Отправить Александре'}).click();
  await page.getByText(/Отправлено: 0 шт./).waitFor();
+ await page.clock.setFixedTime(new Date('2026-12-04T14:00:00Z'));
+ await page.evaluate(()=>renderTab('overview'));
+ await page.getByText('Приём ответов завершён.').waitFor();
+ await page.getByText(/Отправлено: 0 шт./).waitFor();
+ assert.equal(await quantity.count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.evaluate(()=>{role='manager';orders=[];crmProfile={...crmProfile,role};renderTab('overview');});
  await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).waitFor();

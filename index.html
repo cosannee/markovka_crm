@@ -587,7 +587,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=stock-inline-v4">
-<link rel="stylesheet" href="master-overview.css?v=master-week-v1">
+<link rel="stylesheet" href="master-overview.css?v=master-week-v2">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -2235,7 +2235,7 @@ function renderTab(t){
     m.innerHTML=role==='master'?'<section id="master-week-root" aria-label="Обзор мастера"></section>':tplWeekOverview();
     if(role==='manager'&&!isPreviewMode)m.insertAdjacentHTML('afterbegin','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-week-v1').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=master-week-v2').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }

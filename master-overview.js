@@ -1,7 +1,7 @@
 const timeZone='Asia/Vladivostok';
 const dayMs=86400000;
 const dayFormat=new Intl.DateTimeFormat('ru-RU',{timeZone,day:'numeric',month:'short'});
-const fullDate=new Intl.DateTimeFormat('ru-RU',{timeZone,day:'numeric',month:'long',year:'numeric'});
+const fullDate=new Intl.DateTimeFormat('ru-RU',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const responseTime=new Intl.DateTimeFormat('ru-RU',{timeZone,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const messages=[
  'Великие дела начинаются с маленьких лапок.',
@@ -26,7 +26,8 @@ export function overviewWeeks(now=Date.now()){
  const daysSinceMonday=(today.getUTCDay()+6)%7;
  const start=Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-daysSinceMonday)-offset;
  const next=start+7*dayMs;
- return {start,next,key:new Date(next+offset).toISOString().slice(0,10),day:Math.floor((now+offset)/dayMs)};
+ const deadline=next-2*dayMs;
+ return {start,next,deadline,canSubmit:now<deadline,key:new Date(next+offset).toISOString().slice(0,10),day:Math.floor((now+offset)/dayMs)};
 }
 export function summarizeMasterWeek(list,master,start,next,craftStages,quantity,isReady){
  const stages=[{key:'pending',label:'Ожидает раскроя'},...craftStages,
@@ -40,8 +41,9 @@ export function summarizeMasterWeek(list,master,start,next,craftStages,quantity,
   if(o.status==='nextweek'){nextAssigned+=qty;continue;}
   const status=o.status==='archived'?o.prevStatus:o.status;
   const finished=['sent','done'].includes(status);
-  if(!['work','ready','planned'].includes(o.status)&&!(finished&&(inside(o.readyAt)||inside(o.sentAt)||inside(o.closedAt))))continue;
   const ready=isReady(o)||finished;
+  if(ready&&Number.isFinite(o.readyAt)&&o.readyAt<start)continue;
+  if(!['work','ready','planned'].includes(o.status)&&!(finished&&(inside(o.readyAt)||inside(o.sentAt)||inside(o.closedAt))))continue;
   const stage=finished?'sent':o.status==='planned'?(ready?'planned':'check'):ready?'ready':craftStages.some(c=>c.key===o.craftStage)?o.craftStage:'pending';
   counts.set(stage,counts.get(stage)+qty);
   total+=qty;
@@ -69,26 +71,32 @@ const drafts=new Map();
 let readGeneration=0;
 let managerTimer;
 function messageBlock(name,day){
- return '<aside class="mw-letter"><div><b>Послание от Марковки</b><time>'+uiText(fullDate.format(new Date()))+'</time></div>'
-  +'<p>'+uiText(name)+'<span aria-hidden="true"> · </span>'+uiText(dailyMessage(name,day))+'</p></aside>';
+ return '<aside class="mw-letter"><time>'+uiText(fullDate.format(new Date()))+'</time><h2>Привет, '+uiText(name)+'!</h2>'
+  +'<b>Послание от Марковки</b><p>'+uiText(dailyMessage(name,day))+'</p></aside>';
 }
 function masterLayout(person,w){
  const data=summarizeMasterWeek(orders,person,w.start,w.next,CRAFT_STAGES,orderQty,productionReady);
  const stages=data.stages.map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
- return '<div class="mw-wrap"><section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
+ return '<div class="mw-wrap">'+messageBlock(person,w.day)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
   +'<div class="mw-progress"><strong>'+data.made+' из '+data.total+'</strong><span>игрушек сделано по плану</span></div>'
   +(data.total?'<progress aria-label="Игрушек сделано по плану" value="'+data.made+'" max="'+data.total+'"></progress>':'')
   +'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>'
   +'<button type="button" class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Открыть мою неделю</button></section>'
   +'<section class="mw-panel"><div class="mw-heading"><h2>Следующая неделя</h2><small>'+uiText(weekLabel(w.next))+'</small></div>'
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
+  +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
   +'<div data-week-response role="status">'+(isPreviewMode?'Мастер здесь отправляет Александре, сколько игрушек готов взять.':'Загружаем ваш ответ…')+'</div></section>'
-  +messageBlock(person,w.day)+'</div>';
+  +'</div>';
 }
 function masterResponse(root,w,rows,key){
  const target=root.querySelector('[data-week-response]');
  const saved=rows[0];
  target.removeAttribute('role');
+ const savedText=saved?'Отправлено: '+saved.quantity+' шт. · '+responseTime.format(new Date(saved.submitted_at)):'';
+ if(!w.canSubmit){
+  target.innerHTML='<p class="mw-muted">Приём ответов завершён.</p>'+(saved?'<p class="mw-muted">'+uiText(savedText)+'</p>':'');
+  return;
+ }
  target.innerHTML='<form class="mw-form"><label>Сколько игрушек готовы взять?<input name="quantity" type="number" min="0" max="30" step="1" inputmode="numeric" required></label>'
   +'<button type="submit" class="btn btn-sm btn-primary">'+(saved?'Обновить ответ':'Отправить Александре')+'</button></form>'
   +'<p class="mw-muted" data-saved role="status"></p><p class="mw-error" role="alert"></p>';
@@ -101,6 +109,7 @@ function masterResponse(root,w,rows,key){
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(!form.reportValidity()||!root.isConnected)return;
+  if(Date.now()>=w.deadline){mount(root);return;}
   button.disabled=true;input.disabled=true;error.textContent='';
   try{
    const submitted=input.valueAsNumber;

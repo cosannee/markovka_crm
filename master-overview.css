@@ -1,6 +1,6 @@
 .mw-wrap{display:grid;gap:12px;max-width:720px}
 .mw-panel,.mw-letter{border:1px solid var(--border);border-radius:15px;background:var(--card);padding:12px 14px}
-.mw-heading,.mw-letter>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.mw-heading{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
 .mw-panel h2{font-size:16px;margin:0}
 .mw-heading small,.mw-muted,.mw-letter time,.mw-responses time{color:var(--text3);font-size:12px}
 .mw-progress{display:flex;gap:8px;align-items:baseline;margin:8px 0 3px;color:var(--accent);font-size:13px;flex-wrap:wrap}
@@ -17,7 +17,11 @@
 .mw-error{color:var(--red-ink);font-size:13px}
 .mw-error:empty{display:none}
 .mw-letter{background:var(--accent-bg);color:var(--text1)}
-.mw-letter p{margin:5px 0 0;font-size:14px}
+.mw-letter time{display:block;text-transform:capitalize}
+.mw-letter h2{margin:3px 0 7px;font-size:21px}
+.mw-letter b{display:block;font-size:12px;color:var(--accent)}
+.mw-letter p{margin:3px 0 0;font-size:14px}
+.mw-deadline{margin:4px 0;font-size:12px;color:var(--text2)}
 .mw-manager{margin-bottom:12px}
 .mw-manager>div>details{font-size:13px;margin-top:8px}
 .mw-manager h3{font-size:13px;margin:8px 0 0}
