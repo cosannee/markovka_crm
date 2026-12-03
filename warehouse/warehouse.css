@@ -170,3 +170,17 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-group>summary{min-height:35px}
 .wh-overview-actions{display:flex;justify-content:flex-end;margin-top:5px}
 #warehouse-root .wh-overview-actions .btn{padding:0 9px;font-size:12px}
+
+.wh-count-summary{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;font-size:13px;padding:2px 0 5px}
+.wh-count-summary span{color:var(--text3,#68766e);font-size:12px}
+.wh-level-legend>summary{font-size:12px;font-weight:650;cursor:pointer}
+.wh-level-legend[open]>summary{margin-bottom:5px}
+.wh-inline-stock{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;font-size:13px}
+.wh-inline-stock .wh-stock-meta{margin-top:2px;gap:2px 6px}
+.wh-inline-stock>.wh-count-input,.wh-stock-purchase{grid-column:1/-1}
+.wh-stock-purchase{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.wh-purchase-date{font-size:12px;color:var(--accent,#365e53)}
+.wh-overview-stock .wh-purchase-date{display:block;padding:0 2px 4px}
+#warehouse-root .wh-inline-stock .btn{min-height:36px;font-size:12px;padding:0 8px}
+#warehouse-root .wh-inline-stock [data-action="save"]{background:var(--accent,#365e53);color:white}
+@media (pointer:coarse){#warehouse-root .wh-inline-stock .btn{min-height:40px}}
