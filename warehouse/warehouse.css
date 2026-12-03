@@ -184,3 +184,7 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 #warehouse-root .wh-inline-stock .btn{min-height:36px;font-size:12px;padding:0 8px}
 #warehouse-root .wh-inline-stock [data-action="save"]{background:var(--accent,#365e53);color:white}
 @media (pointer:coarse){#warehouse-root .wh-inline-stock .btn{min-height:40px}}
+.wh-guide{padding:7px 9px;margin:0 0 7px;background:var(--accent-bg,#eaf2ee);border-radius:8px;font-size:12px}
+.wh-guide summary{font-weight:700;cursor:pointer}
+.wh-guide ol{margin:6px 0 0;padding-inline-start:18px}
+.wh-guide li+li{margin-top:4px}

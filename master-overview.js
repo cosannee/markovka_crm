@@ -51,6 +51,25 @@ export function summarizeMasterWeek(list,master,start,next,craftStages,quantity,
  }
  return {total,made,nextAssigned,stages:stages.map(stage=>({...stage,count:counts.get(stage.key)}))};
 }
+export function shipmentCounts(list,person,isReady,isPaid,hasWaybill){
+ const counts={packing:0,shipping:0};
+ for(const o of list){
+  if(o.master!==person||!['ready','planned'].includes(o.status)||!isReady(o)||!isPaid(o))continue;
+  if(hasWaybill(o))counts.shipping++;
+  else counts.packing++;
+ }
+ return counts;
+}
+export function lastWarehouseEntry(stock,profileId,previewPerson){
+ const owner=previewPerson?stock.people.find(person=>person.name===previewPerson)?.id:profileId;
+ const warehouse=stock.warehouses.find(w=>w.owner_id===owner);
+ if(!warehouse)return null;
+ const latest=stock.balances.reduce((max,b)=>{
+  const checked=Date.parse(b.checked_at);
+  return b.warehouse_id===warehouse.id&&Number.isFinite(checked)?Math.max(max,checked):max;
+ },-Infinity);
+ return Number.isFinite(latest)?latest:null;
+}
 function weekLabel(start){
  return dayFormat.format(start)+' — '+dayFormat.format(start+7*dayMs-1);
 }
@@ -58,13 +77,18 @@ function dailyMessage(name,day){
  const shift=[...name].reduce((n,c)=>n+c.codePointAt(0),0);
  return messages[((day+shift)%messages.length+messages.length)%messages.length];
 }
-async function request(week,quantity){
- const r=await sbFetch(SB_URL+'/rest/v1/rpc/crm_master_week_responses',{
+async function overviewRpc(name,payload){
+ const r=await sbFetch(SB_URL+'/rest/v1/rpc/'+name,{
   method:'POST',headers:{...sbHeaders(),'Content-Type':'application/json'},
-  body:JSON.stringify({p_week:week,...(quantity!==undefined?{p_quantity:quantity}:{})})
+  body:JSON.stringify(payload)
  });
  const value=await r.json();
- if(!r.ok||!Array.isArray(value))throw Error(value?.message||'Проверьте связь и попробуйте ещё раз.');
+ if(!r.ok)throw Error(value?.message||'Проверьте связь и попробуйте ещё раз.');
+ return value;
+}
+async function request(week,quantity){
+ const value=await overviewRpc('crm_master_week_responses',{p_week:week,...(quantity!==undefined?{p_quantity:quantity}:{})});
+ if(!Array.isArray(value))throw Error('Не удалось получить ответы.');
  return value;
 }
 const drafts=new Map();
@@ -74,10 +98,36 @@ function messageBlock(name,day){
  return '<aside class="mw-letter"><time>'+uiText(fullDate.format(new Date()))+'</time><h2>Привет, '+uiText(name)+'!</h2>'
   +'<b>Послание от Марковки</b><p>'+uiText(dailyMessage(name,day))+'</p></aside>';
 }
+function shipmentAndStock(person){
+ const counts=shipmentCounts(orders,person,productionReady,isClosed,o=>o.hasWaybill===true||hasSdekNumber(o));
+ return '<section class="mw-panel mw-operations" aria-label="Упаковка, отправка и склад">'
+  +'<dl class="mw-shipping"><div><dt>К упаковке</dt><dd>'+counts.packing+'</dd><small>Оплачены · без накладной</small></div>'
+  +'<div><dt>К отправке</dt><dd>'+counts.shipping+'</dd><small>Оплачены · есть накладная</small></div></dl>'
+  +'<button type="button" class="mw-stock" onclick="navigateApp(\'warehouse\')">'+APP_NAV_ICONS.warehouse
+  +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button></section>';
+}
+function myTasks(){
+ const mine=myTaskName();
+ const open=tasks.filter(t=>t&&t.to===mine&&!t.done&&!['capacity_plan','extra_work'].includes(t.kind)).sort(sortTasksByDue);
+ return '<section class="mw-panel"><div class="mw-heading"><h2>Мои задачи · '+open.length+'</h2>'
+  +'<button type="button" class="btn btn-sm btn-ghost" onclick="navigateApp(\'todos\')">Все задачи</button></div>'
+  +(open.length?'<ul class="mw-tasks">'+open.slice(0,3).map(t=>'<li><label><input type="checkbox" data-overview-task="'+uiText(t.id)+'" aria-label="Выполнить задачу: '+uiText(t.text)+'"'+(isPreviewMode?' disabled':'')+'>'
+    +'<span>'+uiText(t.text)+(taskDueValue(t)?'<small>'+uiText(taskDueLabel(t))+'</small>':'')+'</span></label></li>').join('')+'</ul>'
+   :'<p class="mw-muted">Открытых задач нет.</p>')+'</section>';
+}
+async function loadWarehouseDate(root,person){
+ const node=root.querySelector('[data-stock-date]');
+ try{
+  const result=await overviewRpc('crm_stock_read',{});
+  if(!root.isConnected)return;
+  const stamp=lastWarehouseEntry(result,crmProfile?.id||crmProfile?.user_id,isPreviewMode?person:null);
+  node.textContent=stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp);
+ }catch(e){if(root.isConnected)node.textContent='Дата внесения пока недоступна';}
+}
 function masterLayout(person,w){
  const data=summarizeMasterWeek(orders,person,w.start,w.next,CRAFT_STAGES,orderQty,productionReady);
  const stages=data.stages.map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
- return '<div class="mw-wrap">'+messageBlock(person,w.day)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
+ return '<div class="mw-wrap">'+messageBlock(person,w.day)+shipmentAndStock(person)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
   +'<div class="mw-progress"><strong>'+data.made+' из '+data.total+'</strong><span>игрушек сделано по плану</span></div>'
   +(data.total?'<progress aria-label="Игрушек сделано по плану" value="'+data.made+'" max="'+data.total+'"></progress>':'')
   +'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>'
@@ -86,7 +136,7 @@ function masterLayout(person,w){
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
   +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
   +'<div data-week-response role="status">'+(isPreviewMode?'Мастер здесь отправляет Александре, сколько игрушек готов взять.':'Загружаем ваш ответ…')+'</div></section>'
-  +'</div>';
+  +myTasks()+'</div>';
 }
 function masterResponse(root,w,rows,key){
  const target=root.querySelector('[data-week-response]');
@@ -138,11 +188,24 @@ function managerResponse(root,w,rows){
 export function mount(root){
  if(!root.isConnected)return;
  clearTimeout(managerTimer);
- const master=role==='master';
+ const master=role==='master'||role==='director';
  const w=overviewWeeks();
- const person=masterName||crmProfile?.name||'Мастер';
+ const person=role==='director'?DIRECTOR_MASTER:(masterName||crmProfile?.name||'Мастер');
  const key=(crmProfile?.id||crmProfile?.user_id||person)+'/'+w.key;
  root.innerHTML=master?masterLayout(person,w):'<section class="mw-panel mw-manager"><div class="mw-heading"><h2>Ответы мастеров на следующую неделю</h2><small>'+uiText(weekLabel(w.next))+'</small></div><div data-week-response role="status">Загружаем ответы…</div></section>';
+ if(master){
+  loadWarehouseDate(root,person);
+  root.onchange=async e=>{
+   const field=e.target;
+   const task=tasks.find(t=>t&&String(t.id)===field.dataset.overviewTask&&t.to===myTaskName()&&!t.done);
+   if(isPreviewMode||!field.checked||!task||!root.isConnected)return;
+   field.disabled=true;
+   task.done=true;
+   const saved=await saveTasks(tasks);
+   if(!saved)toast('Задача отмечена на устройстве. Проверьте синхронизацию.');
+   if(root.isConnected&&tab==='overview')renderTab('overview');
+  };
+ }
  if(isPreviewMode)return;
  const generation=++readGeneration;
  async function load(){

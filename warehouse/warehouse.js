@@ -226,6 +226,11 @@ function purchaseLabel(p){
 function master(asMaster=false){
  const w=warehouse(),admin=data.admin&&!asMaster;
  let h=admin?`<div class="wh-toolbar wh-master-tools"><select aria-label="Склад мастера" id="wh-person">${data.warehouses.map(x=>option(x.id,own(x),w?.id)).join('')}</select>${w?button('Как видит мастер','preview-master'):''}<details class="wh-tools"><summary>Настройки</summary><div>${button('Назначения и нормы','assign',`data-person="${w?.owner_id||''}"`)}${w?button('Периодичность','settings'):''}</div></details></div>`:'<h2 class="wh-section-title">Мой склад</h2>';
+ h+='<details class="wh-guide"><summary>Как работать со складом</summary><ol>'
+  +'<li>Откройте категорию и нажмите на остаток нужного материала.</li>'
+  +'<li>Введите фактическое количество в указанной единице. Для тканей одежды и букле выберите оценку. Если материала нет, укажите 0 или «Очень мало» для ткани.</li>'
+  +'<li>Нажмите «Сохранить». Дождитесь подтверждения. Если количество прежнее, сохраните его как есть, чтобы обновить дату сверки.</li>'
+  +'<li>Раз в две недели сверяйте все позиции. Можно сохранять по одной. Когда заказанный материал поступит, внесите фактический остаток.</li></ol></details>';
  const stock=rows(w);
  if(!stock.length)return h+'<p class="wh-empty">Материалы появятся здесь после назначения.</p>';
  const ss=session(w),checked=new Set(data.lines.filter(l=>l.session_id===ss?.id).map(l=>l.material_id));

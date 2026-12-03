@@ -28,3 +28,12 @@
 .mw-responses{list-style:none;padding:0;margin:6px 0}
 .mw-responses li{font-size:13px;flex-wrap:wrap}
 .mw-responses li b{flex:1}
+.mw-shipping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.mw-shipping dt{font-weight:650;font-size:13px}
+.mw-shipping dd{margin:0;color:var(--accent);font-size:23px;font-weight:700}
+.mw-shipping small,.mw-stock small,.mw-tasks small{display:block;color:var(--text3);font-size:12px}
+.mw-stock{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-height:44px;text-align:left;background:var(--accent-bg);color:var(--accent);padding:7px 9px;border:0;border-radius:9px;font:inherit;cursor:pointer}
+.mw-tasks{list-style:none;padding:0;margin:6px 0 0}
+.mw-tasks li+li{border-top:1px solid var(--border)}
+.mw-tasks label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}
+.mw-tasks input{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
-const {overviewWeeks,summarizeMasterWeek}=await import('data:text/javascript;base64,'+fs.readFileSync('master-overview.js').toString('base64'));
+const {overviewWeeks,summarizeMasterWeek,shipmentCounts,lastWarehouseEntry}=await import('data:text/javascript;base64,'+fs.readFileSync('master-overview.js').toString('base64'));
 const monday=overviewWeeks(Date.parse('2026-12-06T14:00:00Z'));
 assert.equal(monday.key,'2026-12-14');
 assert.equal(overviewWeeks(monday.start-1).key,'2026-12-07');
@@ -20,6 +20,19 @@ assert.equal(data.stages.reduce((n,s)=>n+s.count,0),7);
 assert.equal(data.stages.find(s=>s.key==='cut').count,2);
 assert.equal(data.stages.find(s=>s.key==='check').count,1);
 
+const shipments=[
+ order('a','ready',{closed:true,qty:2}),order('b','ready',{closed:true,hasWaybill:true}),
+ order('c','planned',{closed:true,sdekNum:'X'}),order('d','ready',{closed:false,sdekNum:'X'}),
+ order('e','sent',{closed:true,sdekNum:'Y'}),order('f','work',{closed:true}),
+ order('g','ready',{master:'Даша',closed:true}),order('h','planned',{closed:true,sdekPreviousStatus:'work'})
+];
+assert.deepEqual(shipmentCounts(shipments,'Света',o=>o.sdekPreviousStatus!=='work',o=>o.closed,o=>o.hasWaybill||o.sdekNum),{packing:1,shipping:2});
+const stock={people:[{id:'p1',name:'Света'}],warehouses:[{id:'w1',owner_id:'p1'},{id:'w2',owner_id:'p2'}],
+ balances:[{warehouse_id:'w1',checked_at:'2026-12-01T10:00:00Z'},{warehouse_id:'w2',checked_at:'2026-12-03T10:00:00Z'}]};
+assert.equal(lastWarehouseEntry(stock,'p1'),Date.parse('2026-12-01T10:00:00Z'));
+assert.equal(lastWarehouseEntry(stock,'manager','Света'),Date.parse('2026-12-01T10:00:00Z'));
+assert.equal(lastWarehouseEntry(stock,'unknown'),null);
+
 const db=new PGlite();
 try{
  await db.exec(`create role anon;create role authenticated;
@@ -32,7 +45,15 @@ try{
  ('00000000-0000-4000-8000-000000000001','manager','Александра',null,true),
  ('00000000-0000-4000-8000-000000000002','master','Профиль Светы','Света',true),
  ('00000000-0000-4000-8000-000000000003','master','Вика','Вика',true),
- ('00000000-0000-4000-8000-000000000004','director','Даша','Даша',true);`);
+ ('00000000-0000-4000-8000-000000000004','director','Даша',null,true),
+ ('00000000-0000-4000-8000-000000000005','director','Другой директор',null,true);
+ create table public.orders(id text,data jsonb);
+ insert into public.orders values ('one','{"sdekNum":"123", "client":"private"}');
+ create function crm_private.master_order(j jsonb) returns jsonb language sql as $$select '{}'::jsonb$$;
+ create function public.crm_master_orders(p_after text default '',p_limit integer default 500)
+ returns table(id text,data jsonb) language sql security definer as $$
+ select o.id,crm_private.master_order(o.data) from public.orders o
+ $$;`);
  const useTestClock=sql=>sql.replaceAll("now() at time zone 'Asia/Vladivostok'","public.test_week_clock() at time zone 'Asia/Vladivostok'");
  for(const path of ['018-master-week-responses.sql','019-master-week-friday-deadline.sql']){
   const migration=useTestClock(fs.readFileSync('supabase/migrations/'+path,'utf8'));
@@ -71,5 +92,16 @@ try{
  assert.equal((await rpc())[0].quantity,6);
  await db.query("select set_config('test.week_clock','2026-12-06T14:00:00Z',false)");
  assert.equal((await rpc(2,'2026-12-14'))[0].quantity,2);
+ await db.exec('reset role');
+ const personal=fs.readFileSync('supabase/migrations/020-personal-director-overview.sql','utf8');
+ await db.exec(personal);await db.exec(personal);
+ await user(4);
+ assert.deepEqual(await rpc(null,'2026-12-14'),[]);
+ assert.equal((await rpc(4,'2026-12-14'))[0].name,'Даша');
+ await user(5);
+ await assert.rejects(rpc(null,'2026-12-14'),/Нет доступа/);
+ await user(1);
+ assert.ok((await rpc(null,'2026-12-14')).some(r=>r.name==='Даша'&&r.quantity===4));
+ assert.deepEqual((await db.query('select data from public.crm_master_orders()')).rows,[{data:{hasWaybill:true}}]);
  console.log('PASS weekly boundaries, own orders, stage totals, server timestamp, role limits, retry and updated responses');
 }finally{await db.close();}

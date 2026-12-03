@@ -13,10 +13,10 @@ try{
     renderTab('more');
   });
   const dock=page.locator('#tabs-bar .tab:visible');
-  assert.deepEqual(await dock.allTextContents(),['Заказы','Неделя','Ещё']);
+  assert.deepEqual(await dock.allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
   const more=page.locator('.more-item:visible');
   const labels=await more.locator('.more-item-title').allTextContents();
-  assert.ok(labels.includes('Обзор'));
+  assert.ok(!labels.includes('Обзор'));
   assert.ok(labels.includes('Выплаты'));
   assert.equal(await page.locator('.more-item[data-nav="payments"] .more-item-sub').textContent(),'Выплаты по заказам и сотрудникам');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

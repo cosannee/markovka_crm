@@ -4,7 +4,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
 try{
  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
- const types={'/':'text/html','/master-overview.js':'text/javascript','/master-overview.css':'text/css'};
+ const types={'/':'text/html','/master-overview.js':'text/javascript','/master-overview.css':'text/css','/warehouse/warehouse.js':'text/javascript','/warehouse/warehouse.css':'text/css'};
  await page.clock.setFixedTime(new Date('2026-12-04T13:59:59Z'));
  await page.route('http://127.0.0.1:4173/**',async route=>{
   const path=new URL(route.request().url()).pathname;
@@ -16,9 +16,13 @@ try{
  await page.evaluate(()=>{
   role='master';realRole='master';masterName='Света';isPreviewMode=false;initialDataPending=false;initialDataError=false;
   crmProfile={id:'master-overview-test',role,name:'Света',masterName};crmSession={access_token:'test'};
-  orders=[{id:'old',master:'Света',status:'archived',prevStatus:'sent',readyAt:Date.parse('2026-11-29T12:00:00Z'),sentAt:Date.parse('2026-11-30T12:00:00Z'),items:[{count:3}]},{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',master:'Света',status:'ready',items:[{count:1}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[];finance=[];
+  orders=[{id:'old',master:'Света',status:'archived',prevStatus:'sent',readyAt:Date.parse('2026-11-29T12:00:00Z'),sentAt:Date.parse('2026-11-30T12:00:00Z'),items:[{count:3}]},{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',master:'Света',status:'ready',closed:true,items:[{count:1}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[{id:'mine',from:'Александра',to:'Света',text:'Проверить работу',done:false},{id:'other',to:'Вика',text:'Чужая задача',done:false}];finance=[];
+  saveTasks=async()=>true;
   window.mockResponses=[];window.rejectSubmit=true;
-  sbFetch=async(_url,opts)=>{
+  sbFetch=async(url,opts)=>{
+   if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:false,people:[{id:'master-overview-test',name:'Света'}],
+    warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',checked_at:'2026-12-03T10:00:00Z'}],
+    materials:[],assignments:[],categories:[],sessions:[],lines:[],history:[]}),{status:200});
    const p=JSON.parse(opts.body);
    if(p.p_quantity!==undefined){
     if(window.rejectSubmit)return new Response(JSON.stringify({message:'Нет связи'}),{status:503});
@@ -30,6 +34,16 @@ try{
   renderTab('overview');
  });
  await page.getByText('Послание от Марковки',{exact:true}).waitFor();
+ await page.getByText(/Последнее внесение · 3 дек./).waitFor();
+ assert.equal(await page.locator('.mw-shipping dd').allTextContents().then(x=>x.join(',')),'1,0');
+ assert.equal(await page.getByText('Чужая задача').count(),0);
+ await page.getByRole('checkbox',{name:'Выполнить задачу: Проверить работу'}).click();
+ await page.getByText('Открытых задач нет.').waitFor();
+ await page.getByRole('button',{name:/Склад Последнее внесение/}).click();
+ await page.getByText('Как работать со складом',{exact:true}).waitFor();
+ await page.getByText('Как работать со складом',{exact:true}).click();
+ await page.getByText(/Раз в две недели сверяйте/).waitFor();
+ await page.locator('#tabs-bar').getByRole('button',{name:'Обзор'}).click();
  assert.equal(await page.locator('.mw-wrap > :first-child').getAttribute('class'),'mw-letter');
  await page.getByRole('heading',{name:'Привет, Света!'}).waitFor();
  assert.match(await page.locator('.mw-letter time').textContent(),/пятница, 4 декабря 2026/);
@@ -54,6 +68,18 @@ try{
  await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).waitFor();
  await page.locator('.mw-manager li').filter({hasText:'Света'}).getByText('0 шт.').waitFor();
  assert.ok((await page.locator('.mw-manager time').textContent()).match(/\d{2}:\d{2}/));
+ await page.evaluate(()=>{
+  role='director';masterName=null;crmProfile={...crmProfile,role,name:'Даша'};
+  orders=[{id:'pack',master:'Даша',status:'ready',closed:true,items:[{count:5}]},
+    {id:'ship',master:'Даша',status:'ready',closed:true,hasWaybill:true,items:[{count:1}]},
+    {id:'else',master:'Света',status:'ready',closed:true,items:[{count:9}]}];
+  window.mockResponses=[];renderTab('overview');
+ });
+ await page.getByRole('heading',{name:'Привет, Даша!'}).waitFor();
+ assert.deepEqual(await page.locator('#tabs-bar .tab:visible').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
+ assert.deepEqual(await page.locator('.mw-shipping dd').allTextContents(),['1','1']);
+ assert.equal(await page.locator('.mw-progress strong').textContent(),'6 из 6');
+ assert.equal(await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).count(),0);
  assert.equal(await page.getByRole('spinbutton',{name:'Сколько игрушек готовы взять?'}).count(),0);
  console.log('PASS master navigation, own weekly progress, message, retry, dated manager response and mobile layout');
 }finally{await browser.close();}

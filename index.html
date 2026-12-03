@@ -586,8 +586,8 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
-<link rel="stylesheet" href="warehouse/warehouse.css?v=stock-inline-v4">
-<link rel="stylesheet" href="master-overview.css?v=master-week-v2">
+<link rel="stylesheet" href="warehouse/warehouse.css?v=stock-guide-v5">
+<link rel="stylesheet" href="master-overview.css?v=master-week-v3">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -1693,7 +1693,7 @@ async function login(r,userName,userLabel,mName){
   realRole=r;isPreviewMode=false;
   document.getElementById('btn-switch-role').style.display=r==='manager'?'inline-flex':'none';
   document.getElementById('h-preview-badge').style.display='none';
-  tab=r==='director'?'list':'overview';
+  tab='overview';
   fStatus='all';
   // 1) Сначала показываем данные из локального кэша (быстрое открытие)
   const cached=readCache();
@@ -2010,7 +2010,7 @@ function switchPreview(r,name,label,mName){
     document.getElementById('h-preview-badge').style.display='inline-block';
     document.getElementById('h-preview-badge').textContent='просмотр';
   }
-  tab=r==='director'?'list':'overview';
+  tab='overview';
   fStatus='all';
   renderTabs();renderTab(tab);
 }
@@ -2029,7 +2029,7 @@ const APP_NAV_ICONS={
     week:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2" width="4" height="12" rx="1"/><rect x="6" y="2" width="4" height="7.5" rx="1"/><rect x="10.5" y="2" width="4" height="10" rx="1"/></svg>',
     analytics:'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="3" height="5" rx="1"/><rect x="6.5" y="5" width="3" height="9" rx="1"/><rect x="11" y="2" width="3" height="12" rx="1"/></svg>',
   };
-APP_NAV_ICONS.warehouse=APP_NAV_ICONS.bank;
+APP_NAV_ICONS.warehouse='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 12 3l9 6v11H3z"/><path d="M7 20v-8h10v8M7 15h10m-10 3h10"/></svg>';
 APP_NAV_ICONS.fabrics=APP_NAV_ICONS.calendar;
 APP_NAV_ICONS.sdek=APP_NAV_ICONS.bank;
 APP_NAV_ICONS.overview=APP_NAV_ICONS.analytics;
@@ -2055,7 +2055,7 @@ function appNavItems(){
       {id:'fabrics',label:'Палитра тканей'},
     ];
 }
-function appPrimaryIds(){return role==='master'?['overview','master','week']:role==='director'?['list','week']:['overview','list','payments'];}
+function appPrimaryIds(){return role==='master'?['overview','master','week']:role==='director'?['overview','list','week']:['overview','list','payments'];}
 function appNavCount(id){
   if(id==='sdek')return role==='manager'?sdekQueueOrders().filter(function(o){return !hasSdekNumber(o);}).length:sdekExportList().length;
   if(id==='todos')return unreadTaskCount();
@@ -2216,7 +2216,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=stock-inline-v4').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=stock-guide-v5').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2232,10 +2232,10 @@ function renderTab(t){
   else if(t==='fabrics')m.innerHTML=tplFabrics();
   else if(t==='sdek')m.innerHTML=tplSdek();
   else if(t==='overview'){
-    m.innerHTML=role==='master'?'<section id="master-week-root" aria-label="Обзор мастера"></section>':tplWeekOverview();
+    m.innerHTML=(role==='master'||role==='director')?'<section id="master-week-root" aria-label="Обзор мастера"></section>':tplWeekOverview();
     if(role==='manager'&&!isPreviewMode)m.insertAdjacentHTML('afterbegin','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-week-v2').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=master-week-v3').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
