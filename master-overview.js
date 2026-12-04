@@ -1,25 +1,7 @@
 const timeZone='Asia/Vladivostok';
 const dayMs=86400000;
 const dayFormat=new Intl.DateTimeFormat('ru-RU',{timeZone,day:'numeric',month:'short'});
-const fullDate=new Intl.DateTimeFormat('ru-RU',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const responseTime=new Intl.DateTimeFormat('ru-RU',{timeZone,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-const messages=[
- 'Великие дела начинаются с маленьких лапок.',
- 'Сегодня отличный день, чтобы сотворить кого-нибудь миленького.',
- 'Официально разрешаем обниматься с результатами своей работы.',
- 'У каждого великого дела есть свои ушки.',
- 'В любой непонятной ситуации — погладь мишку.',
- 'Швейная машинка тоже любит комплименты.',
- 'Где-то очень ждут того, кого ты сегодня создаёшь.',
- 'Работаем над увеличением количества объятий в мире.',
- 'Твоими руками создаются чьи-то семейные реликвии.',
- 'Не забудь про себя среди всех этих мишек.',
- 'Как здорово, что ты умеешь такое.',
- 'Ты не просто шьёшь. Ты сохраняешь время.',
- 'Расправь плечики. Улыбнись. Продолжай, когда захочется.',
- 'Я бы помог, но у меня лапки.'
-];
-
 export function overviewWeeks(now=Date.now()){
  const offset=10*3600000;
  const today=new Date(now+offset);
@@ -73,10 +55,6 @@ export function lastWarehouseEntry(stock,profileId,previewPerson){
 function weekLabel(start){
  return dayFormat.format(start)+' — '+dayFormat.format(start+7*dayMs-1);
 }
-function dailyMessage(name,day){
- const shift=[...name].reduce((n,c)=>n+c.codePointAt(0),0);
- return messages[((day+shift)%messages.length+messages.length)%messages.length];
-}
 async function overviewRpc(name,payload){
  const r=await sbFetch(SB_URL+'/rest/v1/rpc/'+name,{
   method:'POST',headers:{...sbHeaders(),'Content-Type':'application/json'},
@@ -94,10 +72,6 @@ async function request(week,quantity){
 const drafts=new Map();
 let readGeneration=0;
 let managerTimer;
-function messageBlock(name,day){
- return '<aside class="mw-letter"><time>'+uiText(fullDate.format(new Date()))+'</time><h2>Привет, '+uiText(name)+'!</h2>'
-  +'<b>Послание от Марковки</b><p>'+uiText(dailyMessage(name,day))+'</p></aside>';
-}
 function shipmentAndStock(person){
  const counts=shipmentCounts(orders,person,productionReady,isClosed,o=>o.hasWaybill===true||hasSdekNumber(o));
  return '<section class="mw-panel mw-operations" aria-label="Упаковка, отправка и склад">'
@@ -127,7 +101,7 @@ async function loadWarehouseDate(root,person){
 function masterLayout(person,w){
  const data=summarizeMasterWeek(orders,person,w.start,w.next,CRAFT_STAGES,orderQty,productionReady);
  const stages=data.stages.map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
- return '<div class="mw-wrap">'+messageBlock(person,w.day)+shipmentAndStock(person)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
+ return '<div class="mw-wrap">'+shipmentAndStock(person)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
   +'<div class="mw-progress"><strong>'+data.made+' из '+data.total+'</strong><span>игрушек сделано по плану</span></div>'
   +(data.total?'<progress aria-label="Игрушек сделано по плану" value="'+data.made+'" max="'+data.total+'"></progress>':'')
   +'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>'

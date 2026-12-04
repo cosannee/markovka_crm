@@ -587,7 +587,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=stock-table-v6">
-<link rel="stylesheet" href="master-overview.css?v=master-week-v4">
+<link rel="stylesheet" href="master-overview.css?v=master-week-v5">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -2033,6 +2033,7 @@ APP_NAV_ICONS.warehouse='<svg width="20" height="20" viewBox="0 0 24 24" fill="n
 APP_NAV_ICONS.fabrics=APP_NAV_ICONS.calendar;
 APP_NAV_ICONS.sdek=APP_NAV_ICONS.bank;
 APP_NAV_ICONS.overview=APP_NAV_ICONS.analytics;
+APP_NAV_ICONS['daily-letters']=APP_NAV_ICONS.todos;
 APP_NAV_ICONS.more='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg>';
 function canSeeSharedFabricPalette(){return true;}
 function appNavItems(){
@@ -2053,6 +2054,7 @@ function appNavItems(){
       {id:'sdek',label:'СДЭК'},
       {id:'warehouse',label:'Склад'},{id:'todos',label:'Задачи'},
       {id:'fabrics',label:'Палитра тканей'},
+      ...(role==='manager'&&!isPreviewMode?[{id:'daily-letters',label:'Ежедневные послания'}]:[]),
     ];
 }
 function appPrimaryIds(){return role==='master'?['overview','master','week']:role==='director'?['overview','list','week']:['overview','list','payments'];}
@@ -2101,7 +2103,7 @@ function renderTabs(){
 }
 function tplMore(){
   const primary=appPrimaryIds();
-  const descriptions={finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
+  const descriptions={'daily-letters':'Коллекции, синхронные пары и предпросмотр',finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
   const name=document.getElementById('h-user-name').textContent||masterName||(role==='director'?DIRECTOR_MASTER:'');
   const label=document.getElementById('h-role-lbl').textContent||'';
   let html='<div class="more-profile"><span class="person-avatar">'+uiText(name.slice(0,1))+'</span><div><div class="more-profile-name">'+uiText(name)+'</div><div class="more-profile-role">'+uiText(label)+(isPreviewMode?' · просмотр':'')+'</div></div></div>';
@@ -2200,6 +2202,7 @@ function updateSearch(val){
 }
 
 function renderTab(t){
+  if(t==='daily-letters'&&(role!=='manager'||isPreviewMode))t='overview';
   if(t==='overview'&&!canSeeOverview()&&role!=='master')t='list';
   // Страховка: раздел «Банк» закрыт для мастера (в т.ч. в режиме просмотра от лица Светы)
   if(t==='bank'&&!canSeeBank())t=(role==='master'?'master':'list');
@@ -2231,8 +2234,19 @@ function renderTab(t){
   else if(t==='more')m.innerHTML=tplMore();
   else if(t==='fabrics')m.innerHTML=tplFabrics();
   else if(t==='sdek')m.innerHTML=tplSdek();
+  else if(t==='daily-letters'){
+    m.innerHTML='<section id="daily-letters-admin" aria-label="Коллекции ежедневных посланий"></section>';
+    const adminRoot=document.getElementById('daily-letters-admin');
+    import('./daily-letters.js?v=1').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
+      if(adminRoot.isConnected)adminRoot.textContent='Не удалось открыть коллекцию посланий.';
+    });
+  }
   else if(t==='overview'){
     m.innerHTML=(role==='master'||role==='director')?'<section id="master-week-root" aria-label="Обзор мастера"></section>':tplWeekOverview();
+    m.insertAdjacentHTML('afterbegin','<section id="daily-greeting-root" aria-label="Персональное приветствие"></section>');
+    const greetingRoot=document.getElementById('daily-greeting-root');
+    const greetingName=role==='manager'?'Саша':role==='director'?DIRECTOR_MASTER:(masterName||crmProfile?.name||'Мастер');
+    import('./daily-letters.js?v=1').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
     if(role==='manager'&&!isPreviewMode){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
@@ -2242,7 +2256,7 @@ function renderTab(t){
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-week-v4').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=master-week-v5').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
