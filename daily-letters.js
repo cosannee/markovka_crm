@@ -15,7 +15,7 @@ export function moscowGreeting(now=new Date()){
 function greetingHtml(name,message,now){
  const greeting=moscowGreeting(now);
  return '<div class="daily-greeting"><time>'+escape(greeting.date)+'</time><h2>'+escape(greeting.text)+', '+escape(name)+'!</h2>'+
-  (message?.text?'<div class="daily-letter">'+(message.author==='Марковка'?'<small>Послание от Марковки</small>':'')+
+  (message?.text?'<div class="daily-letter">'+(message.author==='Марковка'?'<small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>':'')+
     '<p>'+escape(message.text)+'</p>'+(message.signature||message.author&&message.author!=='Марковка'?
       '<small class="daily-signature">'+escape(message.signature||message.author)+'</small>':'')+'</div>':'')+'</div>';
 }

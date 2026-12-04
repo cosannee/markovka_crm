@@ -4,11 +4,11 @@
 .mw-panel h2{font-size:16px;margin:0}
 .mw-heading small,.mw-muted,.mw-responses time{color:var(--text3);font-size:12px}
 .mw-progress{display:flex;gap:8px;align-items:baseline;margin:8px 0 3px;color:var(--accent);font-size:13px;flex-wrap:wrap}
-.mw-progress strong{font-size:25px;line-height:1.15}
+.mw-progress strong{font-size:25px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15}
 .mw-panel progress{width:100%;height:8px;accent-color:var(--accent)}
 .mw-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:5px 12px;margin:9px 0 12px;font-size:13px}
 .mw-stages>div,.mw-responses>li{display:flex;gap:6px;justify-content:space-between;border-bottom:1px solid var(--border);padding:4px 0}
-.mw-stages dd{margin:0;font-weight:700}
+.mw-stages dd{margin:0;font-weight:500}
 .mw-muted{margin:5px 0}
 .mw-form{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:end;margin-top:8px}
 .mw-form label{display:grid;gap:3px;font-size:13px}
@@ -24,8 +24,8 @@
 .mw-responses li{font-size:13px;flex-wrap:wrap}
 .mw-responses li b{flex:1}
 .mw-shipping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 10px}
-.mw-shipping dt{font-weight:650;font-size:13px}
-.mw-shipping dd{margin:0;color:var(--accent);font-size:23px;font-weight:700}
+.mw-shipping dt{font-weight:600;font-size:13px}
+.mw-shipping dd{margin:0;color:var(--accent);font-size:23px;font-weight:500}
 .mw-shipping small,.mw-stock small,.mw-tasks small{display:block;color:var(--text3);font-size:12px}
 .mw-stock{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-height:44px;text-align:left;background:var(--accent-bg);color:var(--accent);padding:7px 9px;border:0;border-radius:9px;font:inherit;cursor:pointer}
 .mw-tasks{list-style:none;padding:0;margin:6px 0 0}
@@ -36,12 +36,14 @@
 .manager-overview-tabs .btn[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
 .manager-stock-count:not(:empty){border-radius:8px;padding:1px 5px;background:var(--red-bg);color:var(--red-ink)}
 #overview-stock-preview{margin:0 0 12px}
-.daily-greeting{margin:0 0 12px;padding:12px 14px;border:1px solid var(--border);border-radius:15px;background:var(--card);color:var(--text1)}
-.daily-greeting time{display:block;color:var(--text3);font-size:12px;text-transform:capitalize}
-.daily-greeting h2{margin:3px 0 0;font-size:21px}
-.daily-letter{margin-top:7px}
-.daily-letter p{margin:2px 0 0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-.daily-letter small{display:block;color:var(--text3);font-size:12px}
+.daily-greeting{margin:0 0 14px;padding:4px 0;color:var(--text1)}
+.daily-greeting time{display:block;color:var(--text3);font-size:12px}
+.daily-greeting time::first-letter{text-transform:uppercase}
+.daily-greeting h2{margin:4px 0 0;font-size:clamp(23px,6vw,29px);line-height:1.15;letter-spacing:-.035em;font-weight:500;overflow-wrap:anywhere}
+.daily-letter{margin-top:10px;padding:10px 12px;border-radius:9px;background:var(--accent-bg)}
+.daily-letter p{margin:3px 0 0;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.daily-letter small{display:block;color:var(--accent);font-size:12px;font-weight:500}
+.daily-letter-star{margin-right:5px;color:var(--winter-gold)}
 .daily-signature{margin-top:4px}
 .daily-tools,.daily-filters,.daily-frequency,.daily-edit-options{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .daily-tools button[aria-pressed=true]{background:var(--accent);color:white}
@@ -51,7 +53,7 @@
 .daily-items li{border-bottom:1px solid var(--border);padding:7px 0;display:flex;justify-content:space-between;align-items:center;gap:6px;overflow-wrap:anywhere}
 .daily-items li small{display:block;color:var(--text3)}
 .daily-editor{box-sizing:border-box;width:min(540px,calc(100% - 24px));max-height:88dvh;margin:auto;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text1);overflow:auto}
-.daily-editor::backdrop{background:#15241d66}
+.daily-editor::backdrop{background:#302a2366}
 .daily-editor h2{font-size:18px;margin:0 0 8px}
 .daily-editor label{display:block;margin:5px 0}
 .daily-editor input:not([type=checkbox]),.daily-editor textarea{display:block;width:100%;font-size:16px}
