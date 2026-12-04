@@ -37,7 +37,7 @@ dialog.wh-dialog{position:fixed;inset:0;margin:auto;width:min(580px,calc(100vw -
 .wh-group[open]>summary::after{transform:rotate(90deg)}
 .wh-group h2,.wh-section-title,.wh-panel h2{font-size:15px;margin:0 0 6px;font-weight:600}
 .wh-group h2 span{margin-left:5px;font-size:12px;font-weight:500;color:var(--text3,#68766e)}
-.wh-list,.wh-panel{background:var(--card,#fff);border:1px solid var(--border,#dce4df);border-radius:12px}
+.wh-list,.wh-panel{background:var(--card,#fff);border-radius:12px}
 .wh-list{overflow:hidden}
 .wh-material,.wh-stock,.wh-person-row{padding:8px 10px;border-bottom:1px solid var(--border,#dce4df);margin:0}
 .wh-material:last-child,.wh-stock:last-child,.wh-person-row:last-child{border:0}
@@ -191,7 +191,7 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 
 #warehouse-root .wh-overview-tools{grid-template-columns:minmax(0,1fr) minmax(0,160px) auto}
 #warehouse-root .wh-overview-tools select{min-width:0}
-.wh-table-scroll{max-width:100%;overflow:auto;background:var(--card,#fff);border:1px solid var(--border,#dce4df);border-radius:8px}
+.wh-table-scroll{max-width:100%;overflow:auto;background:var(--card,#fff);border-radius:8px}
 .wh-matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
 .wh-matrix th,.wh-matrix td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--border,#dce4df);min-width:94px;vertical-align:middle}
 .wh-matrix thead th{background:var(--bg2,#eef2ed);font-weight:600;white-space:nowrap}

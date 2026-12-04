@@ -1,5 +1,5 @@
 .mw-wrap{display:grid;gap:12px;max-width:720px}
-.mw-panel{border:1px solid var(--border);border-radius:15px;background:var(--card);padding:12px 14px}
+.mw-panel{border-radius:12px;background:var(--card);padding:12px 14px}
 .mw-heading{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
 .mw-panel h2{font-size:16px;margin:0}
 .mw-heading small,.mw-muted,.mw-responses time{color:var(--text3);font-size:12px}

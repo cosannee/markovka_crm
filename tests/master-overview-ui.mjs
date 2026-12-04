@@ -45,6 +45,14 @@ try{
  assert.equal(await page.locator('#page-title').isVisible(),false);
  const monogram=page.locator('#tabs-bar .overview-monogram');
  assert.equal(await monogram.textContent(),'М');
+ const overviewTab=page.locator('#tabs-bar').getByRole('button',{name:'Обзор',exact:true});
+ await overviewTab.waitFor();
+ assert.equal(await overviewTab.locator('.tab-label').isVisible(),false);
+ assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(245, 239, 228)');
+ assert.equal(await page.locator('.mw-operations').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
+ await page.setViewportSize({width:1024,height:812});
+ assert.equal(await overviewTab.locator('.tab-label').isVisible(),true);
+ await page.setViewportSize({width:375,height:812});
  assert.deepEqual(await page.evaluate(async()=>(await document.fonts.load('27px Gogol','М')).map(f=>f.status)),['loaded']);
  assert.equal(await page.locator('.daily-greeting h2').evaluate(el=>getComputedStyle(el).fontStyle),'italic');
  const weekPlan=page.locator('.mw-week-plan');
