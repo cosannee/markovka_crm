@@ -63,3 +63,10 @@
 .daily-editor .daily-greeting{margin:5px 0}
 .daily-error{color:var(--red-ink)}
 .daily-error:empty{display:none}
+
+.mw-week-plan>summary{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;font-size:16px;font-style:italic;font-weight:600;list-style:none}
+.mw-week-plan>summary::-webkit-details-marker{display:none}
+.mw-week-plan>summary small{margin-left:auto;color:var(--text3);font-size:12px;font-style:normal;font-weight:400}
+.mw-week-plan>summary::after{content:'';flex:none;width:7px;height:7px;margin:0 3px 0 5px;border-right:1.5px solid var(--accent);border-bottom:1.5px solid var(--accent);transform:rotate(45deg) translateY(-2px)}
+.mw-week-plan[open]>summary::after{transform:rotate(225deg) translateY(-2px)}
+.daily-preview-note{margin-top:5px}

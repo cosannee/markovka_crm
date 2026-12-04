@@ -297,6 +297,8 @@ button{touch-action:manipulation}
 .tab{min-width:0;flex:1 1 0;border:0;border-radius:11px;padding:6px 3px;gap:4px;min-height:48px;font-size:11px;position:relative;color:var(--text3)}
 .tab.active{background:var(--accent-bg);color:var(--accent);border:0}
 .tab-icon{height:20px;width:22px;display:flex;justify-content:center;align-items:center;position:relative;flex-shrink:0}
+@font-face{font-family:Gogol;src:url('fonts/gogol-regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+041C}
+.overview-monogram{font-family:Gogol,'Golos Text',sans-serif;font-weight:400;font-size:27px;line-height:1}
 .tab-icon svg{width:19px;height:19px}
 .nav-secondary,.nav-brand,.nav-caption{display:none}
 .nav-badge{position:absolute;left:calc(100% - 5px);top:-5px;background:var(--red-ink);color:#fff;min-width:15px;height:15px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px;font-size:9px;line-height:1;font-weight:600;white-space:nowrap}
@@ -307,7 +309,14 @@ button{touch-action:manipulation}
 .page-new{white-space:nowrap;flex-shrink:0}
 .page-new svg{width:16px;height:16px}
 .main{max-width:none;padding:0;margin:0;width:100%;min-width:0}
-.page-shell[data-page="add"] .page-heading{display:none}
+.page-shell[data-page="add"] .page-heading,.page-shell[data-page="overview"] .page-heading:not(.has-page-action){display:none}
+.page-shell[data-page="overview"] .page-heading{justify-content:flex-end;margin-bottom:8px}
+.page-shell[data-page="overview"] .page-heading-label{display:none}
+.page-title,.main :is(h2,h3){font-style:italic}
+.sewing-plan-pay{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 10px;margin:8px 0;background:var(--accent-bg);border-radius:8px;color:var(--text1)}
+.sewing-plan-pay h3{margin:0;font-size:13px;font-weight:600}
+.sewing-plan-pay strong{color:var(--accent);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sewing-plan-pay small{color:var(--text3);font-size:12px}
 .page-shell[data-page="more"]{max-width:800px}
 .more-profile{display:flex;align-items:center;gap:12px;padding:18px 20px;margin-bottom:22px;background:var(--card);border:1px solid var(--border);border-radius:16px}
 .more-profile-name{font-size:16px;font-weight:600}
@@ -589,7 +598,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=stock-table-v7">
-<link rel="stylesheet" href="master-overview.css?v=cranberry">
+<link rel="stylesheet" href="master-overview.css?v=compact-plan">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -639,7 +648,7 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <nav class="tabs" id="tabs-bar" aria-label="Основная навигация"></nav>
   <div class="page-shell" id="page-shell">
     <div class="page-heading">
-      <div><div class="page-eyebrow" id="page-eyebrow">Рабочее пространство</div><h1 class="page-title" id="page-title">Заказы</h1></div>
+      <div class="page-heading-label"><div class="page-eyebrow" id="page-eyebrow">Рабочее пространство</div><h1 class="page-title" id="page-title">Заказы</h1></div>
       <button id="page-new" class="btn btn-primary page-new" onclick="navigateApp('add')">+ Добавить заказ</button>
     </div>
     <main class="main" id="main"></main>
@@ -2034,7 +2043,7 @@ const APP_NAV_ICONS={
 APP_NAV_ICONS.warehouse='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 12 3l9 6v11H3z"/><path d="M7 20v-8h10v8M7 15h10m-10 3h10"/></svg>';
 APP_NAV_ICONS.fabrics=APP_NAV_ICONS.calendar;
 APP_NAV_ICONS.sdek=APP_NAV_ICONS.bank;
-APP_NAV_ICONS.overview=APP_NAV_ICONS.analytics;
+APP_NAV_ICONS.overview='<span class="overview-monogram" aria-hidden="true">М</span>';
 APP_NAV_ICONS['daily-letters']=APP_NAV_ICONS.todos;
 APP_NAV_ICONS.more='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="14" y2="4"/><line x1="2" y1="8" x2="14" y2="8"/><line x1="2" y1="12" x2="14" y2="12"/></svg>';
 function canSeeSharedFabricPalette(){return true;}
@@ -2101,7 +2110,10 @@ function renderTabs(){
   document.getElementById('page-eyebrow').textContent=category;
   document.getElementById('header-context').textContent=category;
   document.getElementById('page-shell').dataset.page=tab;
-  document.getElementById('page-new').style.display=(role==='manager'||role==='director')&&!isPreviewMode&&!initialDataPending&&(tab==='list'||tab==='overview')?'inline-flex':'none';
+  const createOrder=document.getElementById('page-new');
+  const showCreate=(role==='manager'||role==='director')&&!isPreviewMode&&!initialDataPending&&(tab==='list'||tab==='overview');
+  createOrder.style.display=showCreate?'inline-flex':'none';
+  createOrder.parentElement.classList.toggle('has-page-action',showCreate);
 }
 function tplMore(){
   const primary=appPrimaryIds();
@@ -2239,7 +2251,7 @@ function renderTab(t){
   else if(t==='daily-letters'){
     m.innerHTML='<section id="daily-letters-admin" aria-label="Коллекции ежедневных посланий"></section>';
     const adminRoot=document.getElementById('daily-letters-admin');
-    import('./daily-letters.js?v=2').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
+    import('./daily-letters.js?v=3').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
       if(adminRoot.isConnected)adminRoot.textContent='Не удалось открыть коллекцию посланий.';
     });
   }
@@ -2248,7 +2260,7 @@ function renderTab(t){
     m.insertAdjacentHTML('afterbegin','<section id="daily-greeting-root" aria-label="Персональное приветствие"></section>');
     const greetingRoot=document.getElementById('daily-greeting-root');
     const greetingName=role==='manager'?'Саша':role==='director'?DIRECTOR_MASTER:(masterName||crmProfile?.name||'Мастер');
-    import('./daily-letters.js?v=2').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
+    import('./daily-letters.js?v=3').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
     if(role==='manager'&&!isPreviewMode){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
@@ -2258,7 +2270,7 @@ function renderTab(t){
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-week-v5').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=compact-plan').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
@@ -5906,11 +5918,18 @@ function todoItem(t){
     +'<button data-tid="'+t.id+'" onclick="deleteTodo(this.dataset.tid)" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:18px;padding:0;line-height:1;flex-shrink:0">×</button>'
     +'</div>';
 }
+function alexandraSewingPay(active,forecast){
+  if(role!=='manager'||isPreviewMode)return '';
+  var own=active.filter(function(o){return o.master==='Александра';});
+  return '<section class="sewing-plan-pay" aria-label="Швейный план Саши"><h3>Саша · пошив</h3>'
+    +'<span>'+(forecast?'По назначенным ':'По плану ')+'<strong>'+fmt(finSum(own,calcMasterPay))+'</strong></span>'
+    +(forecast?'':'<small>Осталось выплатить <strong>'+fmt(finSum(own,remainingPay))+'</strong></small>')+'</section>';
+}
 // ── «Моя неделя» — доска по стадиям пошива, без личных данных клиента ──
 // targetMaster: имя мастера, чью доску показываем (masterName для мастеров, DIRECTOR_MASTER для Даши)
 function tplMyWeek(targetMaster){
   var board=orders.filter(function(o){return o.master===targetMaster&&weekColIndex(o)>=0;});
-  var html='';
+  var html=targetMaster==='Александра'?alexandraSewingPay(orders.filter(function(o){return ['work','ready','planned'].includes(o.status);}),false):'';
   // Сегмент-переключатель стадий со счётчиками — прокручивается вбок, без переноса строк
   html+='<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px;-webkit-overflow-scrolling:touch">';
   WEEK_COLUMNS.forEach(function(c){
@@ -8102,9 +8121,11 @@ function tplDashboardSummary(list,part){
    +'<div><small>Текущий план</small><strong>'+d.toys+' '+pluralIgrushka(d.toys)+'</strong><span>Заказов: '+d.active.length+'</span></div>'
    +'<div><small>Ждём от клиентов</small><strong>'+fmt(d.due)+'</strong><span>Остаток оплаты</span></div>'
    +'<div><small>Осталось выплатить по плану</small><strong>'+fmt(d.wages)+'</strong><span>COO не выплачено: '+fmt(d.coo)+' · '+d.cooOrders.length+' '+pluralZakaz(d.cooOrders.length)+'</span></div></div>'
+   +alexandraSewingPay(d.active,false)
    +'<div class="dash-links"><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Моя неделя</button><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'sdek\')">СДЭК</button><button class="btn btn-sm btn-secondary" onclick="navigateApp(\'stats\')">Финансы</button></div></section>';
   var currentSummary=h;
   h='<section id="next-week-panel" class="cap-summary" aria-label="План следующей недели"><div class="cap-head"><div><h2>Следующая неделя</h2><p>'+uiText(w.label)+'</p></div><button class="btn btn-sm btn-secondary" onclick="openCapacityPlan()">'+(plan?'Изменить план':'Настроить план')+'</button></div>'
+   +alexandraSewingPay(assigned.map['Александра']||[],true)
    +'<div class="next-tabs" role="tablist" aria-label="План следующей недели"><button type="button" role="tab" id="next-toys-tab" aria-controls="next-toys-pane" aria-selected="'+(overviewNextView==='toys')+'" data-next-tab="toys" onclick="setOverviewNextView(\'toys\')">Игрушки</button><button type="button" role="tab" id="next-finance-tab" aria-controls="next-finance-pane" aria-selected="'+(overviewNextView==='finance')+'" data-next-tab="finance" onclick="setOverviewNextView(\'finance\')">Зарплаты · '+fmt(nextFinance.total)+'</button></div>'
    +'<div id="next-toys-pane" role="tabpanel" aria-labelledby="next-toys-tab" data-next-pane="toys"'+(overviewNextView==='toys'?'':' hidden')+'>';
   if(plan){var pct=totalCap?Math.min(100,assignedKnown/totalCap*100):0;h+='<div class="cap-total"><div><b>'+assignedKnown+' / '+totalCap+'</b><span>игрушек назначено · '+assigned.assignedOrders+' '+pluralZakaz(assigned.assignedOrders)+'</span></div><div><b>'+find+'</b><span>игрушек ещё найти</span></div>'+(assigned.unassignedToys?'<div><b>'+assigned.unassignedToys+'</b><span>игрушек ждут назначения</span></div>':'')+(over?'<div><b>'+over+'</b><span>игрушек сверх плана</span></div>':'')+'</div><div class="cap-overall" role="progressbar" aria-label="Общий план игрушек следующей недели" aria-valuemin="0" aria-valuemax="'+totalCap+'" aria-valuenow="'+Math.min(assignedKnown,totalCap)+'"><i style="width:'+pct+'%"></i></div>';}

@@ -4,12 +4,12 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
 try{
  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
- const types={'/':'text/html','/master-overview.js':'text/javascript','/daily-letters.js':'text/javascript','/master-overview.css':'text/css','/warehouse/warehouse.js':'text/javascript','/warehouse/warehouse.css':'text/css'};
+ const types={'/':'text/html','/fonts/gogol-regular.woff2':'font/woff2','/master-overview.js':'text/javascript','/daily-letters.js':'text/javascript','/master-overview.css':'text/css','/warehouse/warehouse.js':'text/javascript','/warehouse/warehouse.css':'text/css'};
  await page.clock.setFixedTime(new Date('2026-12-04T13:59:59Z'));
  await page.route('http://127.0.0.1:4173/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(!types[path])return route.fulfill({status:404,body:''});
-  return route.fulfill({contentType:types[path],body:fs.readFileSync(path==='/'?'index.html':'.'+path,'utf8')});
+  return route.fulfill({contentType:types[path],body:fs.readFileSync(path==='/'?'index.html':'.'+path)});
  });
  await page.route('https://**/*',route=>route.abort());
  await page.goto('http://127.0.0.1:4173',{waitUntil:'domcontentloaded'});
@@ -25,7 +25,7 @@ try{
     if(p.p_catalog)window.mockLetterCatalog=p.p_catalog;
     return new Response(JSON.stringify({version:'test',catalog:window.mockLetterCatalog||{frequency:2,messages:[],pairs:[]}}),{status:200});
    }
-   if(url.includes('crm_daily_letter'))return new Response(JSON.stringify({text:'Послание для проверки',author:'Марковка'}),{status:200});
+   if(url.includes('crm_daily_letter'))return new Response(JSON.stringify({text:'Послание для проверки',author:'Другой автор'}),{status:200});
    if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',people:[{id:'master-overview-test',name:'Света'}],
     warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:1,checked_at:'2026-12-03T10:00:00Z'},{warehouse_id:'w1',material_id:'m2',quantity:12,checked_at:'2026-12-03T10:00:00Z'}],
     materials:[{id:'m1',name:'Нитки',unit:'шт.',active:true,category_id:'c1'},{id:'m2',name:'Подкладка',unit:'м',active:true,category_id:'c1'}],
@@ -41,6 +41,16 @@ try{
   renderTab('overview');
  });
  await page.getByText('Послание от Марковки',{exact:true}).waitFor();
+ await page.getByText('Другой автор',{exact:true}).waitFor();
+ assert.equal(await page.locator('#page-title').isVisible(),false);
+ const monogram=page.locator('#tabs-bar .overview-monogram');
+ assert.equal(await monogram.textContent(),'М');
+ assert.deepEqual(await page.evaluate(async()=>(await document.fonts.load('27px Gogol','М')).map(f=>f.status)),['loaded']);
+ assert.equal(await page.locator('.daily-greeting h2').evaluate(el=>getComputedStyle(el).fontStyle),'italic');
+ const weekPlan=page.locator('.mw-week-plan');
+ assert.equal(await weekPlan.getAttribute('open'),null);
+ await weekPlan.locator('summary').click();
+ await weekPlan.getByRole('button',{name:'Открыть мою неделю'}).waitFor();
  await page.getByText(/Последнее внесение · 3 дек./).waitFor();
  assert.equal(await page.locator('.mw-shipping dd').allTextContents().then(x=>x.join(',')),'1,0');
  assert.equal(await page.getByText('Чужая задача').count(),0);
@@ -56,7 +66,7 @@ try{
  assert.match(await page.locator('.daily-greeting time').textContent(),/пятница, 4 декабря 2026/);
  await page.getByText(/Ответ до пятницы.*23:59 по Владивостоку/).waitFor();
  assert.equal(await page.locator('.mw-progress strong').textContent(),'1 из 3');
- assert.deepEqual(await page.locator('#tabs-bar .tab:visible').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
+ assert.deepEqual(await page.locator('#tabs-bar .tab:visible > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
  const quantity=page.getByRole('spinbutton',{name:'Сколько игрушек готовы взять?'});
  await quantity.fill('0');
  await page.getByRole('button',{name:'Отправить Александре'}).click();
@@ -71,12 +81,24 @@ try{
  await page.getByText(/Отправлено: 0 шт./).waitFor();
  assert.equal(await quantity.count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await page.evaluate(()=>{role='manager';orders=[];crmProfile={...crmProfile,role};renderTab('overview');});
+ const sewing=await page.evaluate(()=>{
+  role=realRole='manager';masterName='Александра';crmProfile={...crmProfile,role};
+  const items=[{weightG:660,count:1}];
+  const current={id:'sewing-current',master:masterName,status:'work',items};
+  const next={id:'sewing-next',master:masterName,status:'nextweek',items:[{...items[0],count:2}]};
+  const paid={id:'sewing-paid',master:masterName,status:'ready',items,postpayPaid:true};
+  orders=[current,next,paid,{id:'another-master',master:'Света',status:'work',items}];
+  renderTab('overview');
+  return {current:fmt(calcMasterPay(current)+calcMasterPay(paid)),due:fmt(remainingPay(current)),next:fmt(calcMasterPay(next))};
+ });
+ const sewingPlan=page.getByRole('region',{name:'Швейный план Саши'});
+ assert.deepEqual(await sewingPlan.locator('strong').allTextContents(),[sewing.current,sewing.due]);
  const managerNav=page.getByRole('navigation',{name:'План и склад'});
  await page.getByRole('heading',{name:'Текущая неделя',exact:true}).first().waitFor();
  assert.equal(await page.locator('#next-week-panel').count(),0);
  await managerNav.getByRole('button',{name:'Следующая неделя'}).click();
  await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).waitFor();
+ assert.deepEqual(await sewingPlan.locator('strong').allTextContents(),[sewing.next]);
  await page.locator('.mw-manager li').filter({hasText:'Света'}).getByText('0 шт.').waitFor();
  assert.ok((await page.locator('.mw-manager time').textContent()).match(/\d{2}:\d{2}/));
  await managerNav.getByRole('button',{name:/Склад/}).click();
@@ -107,16 +129,30 @@ try{
  await page.getByRole('button',{name:'Сохранить частоту'}).click();
  await page.getByText('Частота сохранена.').waitFor();
  await page.evaluate(()=>{
-  role='director';masterName=null;crmProfile={...crmProfile,role,name:'Даша'};
+  window.mockLetterCatalog.messages.push(
+   {audience:'master',kind:'ordinary',weekend:true,enabled:true,text:'Выходное послание из мастерской подборки'},
+   {audience:'master',kind:'ordinary',weekend:false,enabled:true,text:'Буднее послание из мастерской подборки'}
+  );
+  switchPreview('master','Света','Мастер','Света');
+ });
+ await page.getByText('Пример из подборки для мастеров').waitFor();
+ await page.getByText('Выходное послание из мастерской подборки').waitFor();
+ assert.equal(await page.getByText('Буднее послание из мастерской подборки').count(),0);
+ assert.equal(await page.getByText('Тестовое послание Александре').count(),0);
+ await page.evaluate(()=>{
+  isPreviewMode=false;role=realRole='director';masterName=null;crmProfile={...crmProfile,role,name:'Даша'};
   orders=[{id:'pack',master:'Даша',status:'ready',closed:true,items:[{count:5}]},
     {id:'ship',master:'Даша',status:'ready',closed:true,hasWaybill:true,items:[{count:1}]},
     {id:'else',master:'Света',status:'ready',closed:true,items:[{count:9}]}];
   window.mockResponses=[];renderTab('overview');
  });
  await page.getByRole('heading',{name:'Добрый день, Даша!'}).waitFor();
- assert.deepEqual(await page.locator('#tabs-bar .tab:visible').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
+ assert.deepEqual(await page.locator('#tabs-bar .tab:visible > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
  assert.deepEqual(await page.locator('.mw-shipping dd').allTextContents(),['1','1']);
  assert.equal(await page.locator('.mw-progress strong').textContent(),'6 из 6');
+ assert.equal(await weekPlan.getAttribute('open'),null);
+ assert.equal(await page.locator('[data-stock-date], [data-week-response]').count(),0);
+ assert.equal(await page.getByRole('heading',{name:'Следующая неделя',exact:true}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).count(),0);
  assert.equal(await page.getByRole('spinbutton',{name:'Сколько игрушек готовы взять?'}).count(),0);
  console.log('PASS master navigation, own weekly progress, message, retry, dated manager response and mobile layout');

@@ -13,7 +13,7 @@ try{
     renderTab('more');
   });
   const dock=page.locator('#tabs-bar .tab:visible');
-  assert.deepEqual(await dock.allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
+  assert.deepEqual(await dock.locator(':scope > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
   const more=page.locator('.more-item:visible');
   const labels=await more.locator('.more-item-title').allTextContents();
   assert.ok(!labels.includes('Обзор'));

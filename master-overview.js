@@ -72,13 +72,13 @@ async function request(week,quantity){
 const drafts=new Map();
 let readGeneration=0;
 let managerTimer;
-function shipmentAndStock(person){
+function shipmentAndStock(person,showStock){
  const counts=shipmentCounts(orders,person,productionReady,isClosed,o=>o.hasWaybill===true||hasSdekNumber(o));
- return '<section class="mw-panel mw-operations" aria-label="Упаковка, отправка и склад">'
+ return '<section class="mw-panel mw-operations" aria-label="Упаковка и отправка">'
   +'<dl class="mw-shipping"><div><dt>К упаковке</dt><dd>'+counts.packing+'</dd><small>Оплачены · без накладной</small></div>'
   +'<div><dt>К отправке</dt><dd>'+counts.shipping+'</dd><small>Оплачены · есть накладная</small></div></dl>'
-  +'<button type="button" class="mw-stock" onclick="navigateApp(\'warehouse\')">'+APP_NAV_ICONS.warehouse
-  +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button></section>';
+  +(showStock?'<button type="button" class="mw-stock" onclick="navigateApp(\'warehouse\')">'+APP_NAV_ICONS.warehouse
+  +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button>':'')+'</section>';
 }
 function myTasks(){
  const mine=myTaskName();
@@ -91,6 +91,7 @@ function myTasks(){
 }
 async function loadWarehouseDate(root,person){
  const node=root.querySelector('[data-stock-date]');
+ if(!node)return;
  try{
   const result=await overviewRpc('crm_stock_read',{});
   if(!root.isConnected)return;
@@ -99,17 +100,18 @@ async function loadWarehouseDate(root,person){
  }catch(e){if(root.isConnected)node.textContent='Дата внесения пока недоступна';}
 }
 function masterLayout(person,w){
+ const selfSchedules=role==='director';
  const data=summarizeMasterWeek(orders,person,w.start,w.next,CRAFT_STAGES,orderQty,productionReady);
  const stages=data.stages.map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
- return '<div class="mw-wrap">'+shipmentAndStock(person)+'<section class="mw-panel"><div class="mw-heading"><h2>План на неделю</h2><small>'+uiText(weekLabel(w.start))+'</small></div>'
+ return '<div class="mw-wrap">'+shipmentAndStock(person,!selfSchedules)+'<details class="mw-panel mw-week-plan"><summary><span>План на неделю</span><small>'+data.made+' из '+data.total+' готово</small></summary><p class="mw-muted">'+uiText(weekLabel(w.start))+'</p>'
   +'<div class="mw-progress"><strong>'+data.made+' из '+data.total+'</strong><span>игрушек сделано по плану</span></div>'
   +(data.total?'<progress aria-label="Игрушек сделано по плану" value="'+data.made+'" max="'+data.total+'"></progress>':'')
   +'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>'
-  +'<button type="button" class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Открыть мою неделю</button></section>'
-  +'<section class="mw-panel"><div class="mw-heading"><h2>Следующая неделя</h2><small>'+uiText(weekLabel(w.next))+'</small></div>'
+  +'<button type="button" class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Открыть мою неделю</button></details>'
+  +(selfSchedules?'':'<section class="mw-panel"><div class="mw-heading"><h2>Следующая неделя</h2><small>'+uiText(weekLabel(w.next))+'</small></div>'
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
   +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
-  +'<div data-week-response role="status">'+(isPreviewMode?'Мастер здесь отправляет Александре, сколько игрушек готов взять.':'Загружаем ваш ответ…')+'</div></section>'
+  +'<div data-week-response role="status">'+(isPreviewMode?'Мастер здесь отправляет Александре, сколько игрушек готов взять.':'Загружаем ваш ответ…')+'</div></section>')
   +myTasks()+'</div>';
 }
 function masterResponse(root,w,rows,key){
@@ -180,7 +182,7 @@ export function mount(root){
    if(root.isConnected&&tab==='overview')renderTab('overview');
   };
  }
- if(isPreviewMode)return;
+ if(isPreviewMode||role==='director')return;
  const generation=++readGeneration;
  async function load(){
   if(!root.isConnected)return;

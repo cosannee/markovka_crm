@@ -12,12 +12,16 @@ export function moscowGreeting(now=new Date()){
  const hour=Number(hourFormat.format(now));
  return {day:dayFormat.format(now),date:dateFormat.format(now),text:hour<6?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'};
 }
-function greetingHtml(name,message,now){
+function greetingHtml(name,message,now,notice='',preview=false){
  const greeting=moscowGreeting(now);
- return '<div class="daily-greeting"><time>'+escape(greeting.date)+'</time><h2>'+escape(greeting.text)+', '+escape(name)+'!</h2>'+
-  (message?.text?'<div class="daily-letter">'+(message.author==='Марковка'?'<small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>':'')+
-    '<p>'+escape(message.text)+'</p>'+(message.signature||message.author&&message.author!=='Марковка'?
-      '<small class="daily-signature">'+escape(message.signature||message.author)+'</small>':'')+'</div>':'')+'</div>';
+ return '<div class="daily-greeting"><time>'+escape(greeting.date)+'</time><h2>'+escape(greeting.text)+', '+escape(name)+'!</h2>'
+  +'<div class="daily-letter"><small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>'
+  +(message?.text?'<p>'+escape(message.text)+'</p>'
+    +(message.signature||message.author&&message.author!=='Марковка'
+      ?'<small class="daily-signature">'+escape(message.signature||message.author)+'</small>':'')
+    +(preview?'<small class="daily-preview-note">Пример из подборки для мастеров</small>':'')
+    :notice)
+  +'</div></div>';
 }
 async function rpc(name,payload={}){
  const response=await sbFetch(SB_URL+'/rest/v1/rpc/'+name,{
@@ -29,35 +33,59 @@ async function rpc(name,payload={}){
 }
 let greetingTimer;
 let greetingCache;
+let masterPreviewCache;
+async function masterPreview(now,day){
+ if(masterPreviewCache?.day===day)return masterPreviewCache.message;
+ const {catalog}=await rpc('crm_daily_letter_admin');
+ const weekday=new Intl.DateTimeFormat('en-US',{timeZone,weekday:'short'}).format(now);
+ const weekend=['Fri','Sat','Sun'].includes(weekday);
+ const pool=(catalog?.messages||[]).filter(m=>m.audience==='master'&&m.kind==='ordinary'&&m.enabled&&Boolean(m.weekend)===weekend);
+ const dayNumber=Date.parse(day)/86400000;
+ const message=pool[dayNumber%pool.length];
+ masterPreviewCache={day,message};
+ return message;
+}
 export function mountGreeting(root,name){
  if(!root.isConnected)return;
  clearTimeout(greetingTimer);
  const profile=crmProfile?.id||crmProfile?.user_id;
  const preview=isPreviewMode;
+ const previewMaster=preview&&role==='master'&&realRole==='manager';
  let shown;
+ function stillCurrent(){
+  return root.isConnected&&isPreviewMode===preview&&(crmProfile?.id||crmProfile?.user_id)===profile;
+ }
  async function render(){
-  if(!root.isConnected)return;
+  if(!stillCurrent())return;
+  clearTimeout(greetingTimer);
   const now=new Date();
   const day=moscowGreeting(now).day;
   if(shown!==day){
    shown=day;
    const cached=!preview&&greetingCache?.profile===profile&&greetingCache.day===day?greetingCache.message:null;
-   root.innerHTML=greetingHtml(name,cached,now);
-   if(!preview&&profile&&!cached){
+   const canLoad=profile&&(!preview||previewMaster);
+   root.innerHTML=greetingHtml(name,cached,now,canLoad?'<small role="status">Загружаем послание…</small>':'<small>Личное послание видно в аккаунте получателя.</small>');
+   if(canLoad&&!cached){
     try{
-     const message=await rpc('crm_daily_letter');
-     if(!root.isConnected||isPreviewMode||(crmProfile?.id||crmProfile?.user_id)!==profile)return;
-     if(message?.text){
-      greetingCache={profile,day,message};
-      root.innerHTML=greetingHtml(name,message,new Date());
-     }
-    }catch{ /* The overview stays usable when a message cannot be loaded. */ }
+     const message=previewMaster?await masterPreview(now,day):await rpc('crm_daily_letter');
+     if(!stillCurrent())return;
+     if(moscowGreeting().day!==day){render();return;}
+     if(!preview&&message?.text)greetingCache={profile,day,message};
+     root.innerHTML=greetingHtml(name,message,new Date(),'<small>На сегодня послание пока недоступно.</small>',previewMaster);
+    }catch{
+     if(!stillCurrent())return;
+     root.innerHTML=greetingHtml(name,null,new Date(),'<small role="status">Не удалось загрузить послание.</small><button type="button" class="btn btn-sm btn-ghost daily-retry">Повторить</button>');
+     root.querySelector('.daily-retry').onclick=()=>{shown=null;render();};
+    }
    }
   }else{
    const heading=root.querySelector('h2');
    if(heading)heading.textContent=moscowGreeting(now).text+', '+name+'!';
   }
-  if(root.isConnected)greetingTimer=setTimeout(render,60000-now.getSeconds()*1000-now.getMilliseconds());
+  if(stillCurrent()){
+   const stamp=Date.now();
+   greetingTimer=setTimeout(render,60000-stamp%60000);
+  }
  }
  render();
 }
