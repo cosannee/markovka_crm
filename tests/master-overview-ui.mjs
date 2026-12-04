@@ -48,6 +48,13 @@ try{
  const overviewTab=page.locator('#tabs-bar').getByRole('button',{name:'Обзор',exact:true});
  await overviewTab.waitFor();
  assert.equal(await overviewTab.locator('.tab-label').isVisible(),false);
+ assert.equal(await overviewTab.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ assert.equal(await monogram.evaluate(el=>getComputedStyle(el).color),'rgb(157, 61, 49)');
+ const centered=await monogram.evaluate(el=>{
+  const mark=el.getBoundingClientRect(),tab=el.closest('button').getBoundingClientRect();
+  return Math.abs(mark.x+mark.width/2-tab.x-tab.width/2)<1 && Math.abs(mark.y+mark.height/2-tab.y-tab.height/2)<1;
+ });
+ assert.equal(centered,true);
  assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(245, 239, 228)');
  assert.equal(await page.locator('.mw-operations').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
  await page.setViewportSize({width:1024,height:812});
@@ -59,6 +66,7 @@ try{
  assert.equal(await weekPlan.getAttribute('open'),'');
  const openWeek=weekPlan.getByRole('button',{name:'Открыть мою неделю'});
  await openWeek.waitFor();
+ assert.equal(await weekPlan.locator('.mw-stages dd').allTextContents().then(x=>x.join(',')),'2,1');
  await weekPlan.locator('summary').click();
  await openWeek.waitFor({state:'hidden'});
  await weekPlan.locator('summary').click();
@@ -70,6 +78,7 @@ try{
  await page.getByText('Открытых задач нет.').waitFor();
  await page.getByRole('button',{name:/Склад Последнее внесение/}).click();
  await page.getByText('Как работать со складом',{exact:true}).waitFor();
+ assert.equal(await page.locator('#tabs-bar .tab.active:visible').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
  await page.getByText('Как работать со складом',{exact:true}).click();
  await page.getByText(/Раз в две недели сверяйте/).waitFor();
  await page.locator('#tabs-bar').getByRole('button',{name:'Обзор'}).click();

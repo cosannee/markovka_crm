@@ -90,7 +90,6 @@ body{font-family:'Golos Text',-apple-system,BlinkMacSystemFont,sans-serif;backgr
 .tabs{display:flex;background:var(--card);box-shadow:inset 0 -1px 0 var(--divider);overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:1 0 auto;min-width:62px;padding:11px 6px;border:none;background:none;font-family:'Golos Text',-apple-system,BlinkMacSystemFont,sans-serif;font-size:11px;font-weight:600;color:var(--text3);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:2px}
-.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .main{padding:14px;flex:1;max-width:600px;width:100%;margin:0 auto}
 .card{background:var(--card);border-radius:var(--r2);box-shadow:var(--sh);overflow:hidden}
 .order-quick-edit{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;padding:10px 16px 8px!important}
@@ -294,15 +293,16 @@ button{touch-action:manipulation}
 .header-context{display:none;color:var(--text3);font-size:13px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:stretch;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--card);border-top:0;box-shadow:none;overflow:visible;gap:4px}
 @supports (translate:0 1px){.tabs,.to-top,.save-bar,.toast{translate:0 var(--viewport-fix-shift,0px)}}
-.tab{min-width:0;flex:1 1 0;border:0;border-radius:11px;padding:6px 3px;gap:4px;min-height:48px;font-size:11px;position:relative;color:var(--text3)}
-.tab.active{background:var(--accent-bg);color:var(--accent);border:0}
+.tab{min-width:0;flex:1 1 0;justify-content:center;border:0;border-radius:8px;padding:6px 3px;gap:4px;min-height:48px;font-size:11px;position:relative;color:var(--text3)}
+.tab.active{color:var(--accent)}
 .tab-icon{height:20px;width:22px;display:flex;justify-content:center;align-items:center;position:relative;flex-shrink:0}
 @font-face{font-family:Gogol;src:url('fonts/gogol-regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+041C}
 .overview-monogram{font-family:Gogol,'Golos Text',sans-serif;font-weight:400;font-size:27px;line-height:1}
 .tab-icon svg{width:19px;height:19px}
 @media(max-width:959px){
   .tab[data-nav="overview"] .tab-label{display:none}
-  .tab[data-nav="overview"] .overview-monogram{font-size:34px}
+  .tab[data-nav="overview"] .tab-icon{width:100%;height:auto}
+  .tab[data-nav="overview"] .overview-monogram{font-size:32px}
 }
 .nav-secondary,.nav-brand,.nav-caption{display:none}
 .nav-badge{position:absolute;left:calc(100% - 5px);top:-5px;background:var(--red-ink);color:#fff;min-width:15px;height:15px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px;font-size:9px;line-height:1;font-weight:600;white-space:nowrap}
@@ -618,7 +618,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=paper-brick">
-<link rel="stylesheet" href="master-overview.css?v=paper-brick">
+<link rel="stylesheet" href="master-overview.css?v=spaced-overview">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -2290,7 +2290,7 @@ function renderTab(t){
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=master-plan-open').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=spaced-overview').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }

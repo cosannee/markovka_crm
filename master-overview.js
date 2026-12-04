@@ -102,12 +102,13 @@ async function loadWarehouseDate(root,person){
 function masterLayout(person,w){
  const selfSchedules=role==='director';
  const data=summarizeMasterWeek(orders,person,w.start,w.next,CRAFT_STAGES,orderQty,productionReady);
- const stages=data.stages.map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
- return '<div class="mw-wrap">'+shipmentAndStock(person,!selfSchedules)+'<details class="mw-panel mw-week-plan"'+(selfSchedules?'':' open')+'><summary><span>План на неделю</span><small>'+data.made+' из '+data.total+' готово</small></summary><p class="mw-muted">'+uiText(weekLabel(w.start))+'</p>'
+ const stages=data.stages.filter(s=>s.count>0).map(s=>'<div><dt>'+uiText(s.label)+'</dt><dd>'+s.count+'</dd></div>').join('');
+ return '<div class="mw-wrap"><details class="mw-panel mw-week-plan"'+(selfSchedules?'':' open')+'><summary><span>План на неделю</span><small>'+data.made+' из '+data.total+' готово</small></summary><p class="mw-muted">'+uiText(weekLabel(w.start))+'</p>'
   +'<div class="mw-progress"><strong>'+data.made+' из '+data.total+'</strong><span>игрушек сделано по плану</span></div>'
   +(data.total?'<progress aria-label="Игрушек сделано по плану" value="'+data.made+'" max="'+data.total+'"></progress>':'')
-  +'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>'
-  +'<button type="button" class="btn btn-sm btn-secondary" onclick="navigateApp(\'week\')">Открыть мою неделю</button></details>'
+  +(stages?'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>':'')
+  +'<button type="button" class="btn btn-sm btn-ghost mw-week-link" onclick="navigateApp(\'week\')">Открыть мою неделю</button></details>'
+  +shipmentAndStock(person,!selfSchedules)
   +(selfSchedules?'':'<section class="mw-panel"><div class="mw-heading"><h2>Следующая неделя</h2><small>'+uiText(weekLabel(w.next))+'</small></div>'
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
   +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
