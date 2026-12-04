@@ -33,14 +33,13 @@ export function summarizeMasterWeek(list,master,start,next,craftStages,quantity,
  }
  return {total,made,nextAssigned,stages:stages.map(stage=>({...stage,count:counts.get(stage.key)}))};
 }
-export function shipmentCounts(list,person,isReady,isPaid,hasWaybill){
- const counts={packing:0,shipping:0};
+export function shipmentOrders(list,person,isReady,isPaid,hasWaybill){
+ const groups={packing:[],shipping:[]};
  for(const o of list){
   if(o.master!==person||!['ready','planned'].includes(o.status)||!isReady(o)||!isPaid(o))continue;
-  if(hasWaybill(o))counts.shipping++;
-  else counts.packing++;
+  groups[hasWaybill(o)?'shipping':'packing'].push(o);
  }
- return counts;
+ return groups;
 }
 export function lastWarehouseEntry(stock,profileId,previewPerson){
  const owner=previewPerson?stock.people.find(person=>person.name===previewPerson)?.id:profileId;
@@ -73,10 +72,16 @@ const drafts=new Map();
 let readGeneration=0;
 let managerTimer;
 function shipmentAndStock(person,showStock){
- const counts=shipmentCounts(orders,person,productionReady,isClosed,o=>o.hasWaybill===true||hasSdekNumber(o));
- return '<section class="mw-panel mw-operations" aria-label="Упаковка и отправка">'
-  +'<dl class="mw-shipping"><div><dt>К упаковке</dt><dd>'+counts.packing+'</dd><small>Оплачены · без накладной</small></div>'
-  +'<div><dt>К отправке</dt><dd>'+counts.shipping+'</dd><small>Оплачены · есть накладная</small></div></dl>'
+ const groups=shipmentOrders(orders,person,productionReady,isClosed,o=>o.hasWaybill===true||hasSdekNumber(o));
+ const lists=[
+  [groups.packing,'К упаковке','Оплачены · без накладной'],
+  [groups.shipping,'К отправке','Оплачены · есть накладная']
+ ].map(([list,label,hint])=>'<details><summary><span class="mw-shipping-title">'+label+'</span>'
+   +'<span class="mw-shipping-count">'+list.length+'</span><small>'+hint+'</small></summary>'
+   +(list.length?'<ul class="mw-shipping-orders">'+list.map(o=>'<li><button type="button" data-id="'+uiText(o.id)+'" onclick="jumpTo(this.dataset.id)">'
+     +'<span>'+uiText(o.num||'Заказ без номера')+'</span><small>'+uiText(orderToyLabel(o))+'</small></button></li>').join('')+'</ul>'
+     :'<p class="mw-muted">Нет заказов</p>')+'</details>').join('');
+ return '<section class="mw-panel mw-operations" aria-label="Упаковка и отправка"><div class="mw-shipping">'+lists+'</div>'
   +(showStock?'<button type="button" class="mw-stock" onclick="navigateApp(\'warehouse\')">'+APP_NAV_ICONS.warehouse
   +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button>':'')+'</section>';
 }

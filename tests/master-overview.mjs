@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
-const {overviewWeeks,summarizeMasterWeek,shipmentCounts,lastWarehouseEntry}=await import('data:text/javascript;base64,'+fs.readFileSync('master-overview.js').toString('base64'));
+const {overviewWeeks,summarizeMasterWeek,shipmentOrders,lastWarehouseEntry}=await import('data:text/javascript;base64,'+fs.readFileSync('master-overview.js').toString('base64'));
 const monday=overviewWeeks(Date.parse('2026-12-06T14:00:00Z'));
 assert.equal(monday.key,'2026-12-14');
 assert.equal(overviewWeeks(monday.start-1).key,'2026-12-07');
@@ -26,7 +26,9 @@ const shipments=[
  order('e','sent',{closed:true,sdekNum:'Y'}),order('f','work',{closed:true}),
  order('g','ready',{master:'Даша',closed:true}),order('h','planned',{closed:true,sdekPreviousStatus:'work'})
 ];
-assert.deepEqual(shipmentCounts(shipments,'Света',o=>o.sdekPreviousStatus!=='work',o=>o.closed,o=>o.hasWaybill||o.sdekNum),{packing:1,shipping:2});
+const shipmentGroups=shipmentOrders(shipments,'Света',o=>o.sdekPreviousStatus!=='work',o=>o.closed,o=>o.hasWaybill||o.sdekNum);
+assert.deepEqual(shipmentGroups.packing.map(o=>o.id),['a']);
+assert.deepEqual(shipmentGroups.shipping.map(o=>o.id),['b','c']);
 const stock={people:[{id:'p1',name:'Света'}],warehouses:[{id:'w1',owner_id:'p1'},{id:'w2',owner_id:'p2'}],
  balances:[{warehouse_id:'w1',checked_at:'2026-12-01T10:00:00Z'},{warehouse_id:'w2',checked_at:'2026-12-03T10:00:00Z'}]};
 assert.equal(lastWarehouseEntry(stock,'p1'),Date.parse('2026-12-01T10:00:00Z'));

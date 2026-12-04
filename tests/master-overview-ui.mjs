@@ -16,7 +16,7 @@ try{
  await page.evaluate(()=>{
   role='master';realRole='master';masterName='Света';isPreviewMode=false;initialDataPending=false;initialDataError=false;
   crmProfile={id:'master-overview-test',role,name:'Света',masterName};crmSession={access_token:'test'};
-  orders=[{id:'old',master:'Света',status:'archived',prevStatus:'sent',readyAt:Date.parse('2026-11-29T12:00:00Z'),sentAt:Date.parse('2026-11-30T12:00:00Z'),items:[{count:3}]},{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',master:'Света',status:'ready',closed:true,items:[{count:1}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[{id:'mine',from:'Александра',to:'Света',text:'Проверить работу',done:false},{id:'other',to:'Вика',text:'Чужая задача',done:false}];finance=[];
+  orders=[{id:'old',master:'Света',status:'archived',prevStatus:'sent',readyAt:Date.parse('2026-11-29T12:00:00Z'),sentAt:Date.parse('2026-11-30T12:00:00Z'),items:[{count:3}]},{id:'one',master:'Света',status:'work',craftStage:'cut',items:[{count:2}]},{id:'two',num:'СВ-102',master:'Света',status:'ready',closed:true,items:[{count:1,toyType:'Мишка'}]},{id:'other',master:'Вика',status:'work',items:[{count:99}]}];tasks=[{id:'mine',from:'Александра',to:'Света',text:'Проверить работу',done:false},{id:'other',to:'Вика',text:'Чужая задача',done:false}];finance=[];
   saveTasks=async()=>true;
   window.mockResponses=[];window.rejectSubmit=true;
   sbFetch=async(url,opts)=>{
@@ -73,7 +73,14 @@ try{
  await weekPlan.locator('summary').click();
  await openWeek.waitFor();
  await page.getByText(/Последнее внесение · 3 дек./).waitFor();
- assert.equal(await page.locator('.mw-shipping dd').allTextContents().then(x=>x.join(',')),'1,0');
+ assert.equal(await page.locator('.mw-shipping-count').allTextContents().then(x=>x.join(',')),'1,0');
+ const packing=page.locator('.mw-shipping details').filter({hasText:'К упаковке'});
+ const packingOrder=packing.getByRole('button',{name:'СВ-102 Мишка'});
+ assert.equal(await packingOrder.isVisible(),false);
+ await packing.locator('summary').click();
+ await packingOrder.click();
+ await page.locator('#c-two').waitFor();
+ await page.locator('#tabs-bar').getByRole('button',{name:'Обзор'}).click();
  assert.equal(await page.getByText('Чужая задача').count(),0);
  await page.getByRole('checkbox',{name:'Выполнить задачу: Проверить работу'}).click();
  await page.getByText('Открытых задач нет.').waitFor();
@@ -164,13 +171,17 @@ try{
  await page.evaluate(()=>{
   isPreviewMode=false;role=realRole='director';masterName=null;crmProfile={...crmProfile,role,name:'Даша'};
   orders=[{id:'pack',master:'Даша',status:'ready',closed:true,items:[{count:5}]},
-    {id:'ship',master:'Даша',status:'ready',closed:true,hasWaybill:true,items:[{count:1}]},
+    {id:'ship',num:'Д-202',master:'Даша',status:'ready',closed:true,hasWaybill:true,items:[{count:1,toyType:'Зайка'}]},
     {id:'else',master:'Света',status:'ready',closed:true,items:[{count:9}]}];
   window.mockResponses=[];renderTab('overview');
  });
  await page.getByRole('heading',{name:'Добрый день, Даша!'}).waitFor();
  assert.deepEqual(await page.locator('#tabs-bar .tab:visible > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
- assert.deepEqual(await page.locator('.mw-shipping dd').allTextContents(),['1','1']);
+ assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','1']);
+ const shipping=page.locator('.mw-shipping details').filter({hasText:'К отправке'});
+ await shipping.locator('summary').click();
+ await shipping.getByRole('button',{name:'Д-202 Зайка'}).waitFor();
+ assert.equal(await shipping.getByText('СВ-102').count(),0);
  assert.equal(await page.locator('.mw-progress strong').textContent(),'6 из 6');
  assert.equal(await weekPlan.getAttribute('open'),null);
  assert.equal(await page.locator('[data-stock-date], [data-week-response]').count(),0);
