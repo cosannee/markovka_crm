@@ -155,5 +155,36 @@ try{
  assert.equal(await page.getByRole('heading',{name:'Следующая неделя',exact:true}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Ответы мастеров на следующую неделю'}).count(),0);
  assert.equal(await page.getByRole('spinbutton',{name:'Сколько игрушек готовы взять?'}).count(),0);
- console.log('PASS master navigation, own weekly progress, message, retry, dated manager response and mobile layout');
+ const weekMoney=await page.evaluate(()=>{
+  const make=(id,master,status,price,details={})=>({id,master,status,items:[{price,weightG:660,count:1}],...details});
+  const dash=make('dash','Даша','work',10000);
+  const closed=make('paid','Света','done',8000,{closed:true,closedAt:Date.parse('2026-12-01T10:00:00Z'),dividendPaid:true,financePayments:{dividend:{amount:450}}});
+  const previous=make('past','Света','ready',88000,{closed:true,closedAt:Date.parse('2026-11-28T10:00:00Z')});
+  const next=make('next','Света','nextweek',99000);
+  orders=[dash,closed,previous,next];
+  tasks=[
+   {id:'linked',kind:'extra_work',to:'Света',orderId:'paid',amount:200},
+   {id:'standalone',kind:'extra_work',to:'Света',created:Date.parse('2026-12-02T10:00:00Z'),amount:100},
+   {id:'future',kind:'extra_work',to:'Света',orderId:'next',amount:5000}
+  ];
+  return {
+   mine:fmt(calcMasterPay(dash)+calcDividend(dash)+450),
+   cutter:fmt(calcMasterPay(closed)+300),
+   net:fmt(calcCosts(dash).profit+calcCosts(closed).profit-calcDividend(dash)-450-300)
+  };
+ });
+ await page.getByRole('button',{name:'Финансы недели',exact:true}).click();
+ const money=page.getByRole('region',{name:'Финансы недели'});
+ assert.deepEqual(await money.locator('.week-money-summary dd').allTextContents(),['18 000 ₽',weekMoney.net]);
+ await money.locator('.week-money-panel').filter({hasText:'Мой заработок'}).getByText(weekMoney.mine,{exact:true}).waitFor();
+ await money.locator('.week-money-row').filter({hasText:'Света'}).getByText(weekMoney.cutter,{exact:true}).waitFor();
+ assert.equal(await money.locator('details').getAttribute('open'),null);
+ await money.getByText('Что вычли из выручки').click();
+ await money.getByText('Налог 5%',{exact:true}).waitFor();
+ await page.setViewportSize({width:320,height:812});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.evaluate(()=>{role=realRole='manager';renderTab('stats');});
+ assert.equal(await page.locator('.week-money').count(),0);
+ await page.getByText('Результат за период',{exact:true}).waitFor();
+ console.log('PASS master and director overview, weekly forecast, payments, expenses and mobile layout');
 }finally{await browser.close();}

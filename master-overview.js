@@ -112,6 +112,7 @@ function masterLayout(person,w){
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
   +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
   +'<div data-week-response role="status">'+(isPreviewMode?'Мастер здесь отправляет Александре, сколько игрушек готов взять.':'Загружаем ваш ответ…')+'</div></section>')
+  +(selfSchedules?'<div><button type="button" class="btn btn-sm btn-secondary" onclick="navigateApp(\'stats\')">Финансы недели</button></div>':'')
   +myTasks()+'</div>';
 }
 function masterResponse(root,w,rows,key){

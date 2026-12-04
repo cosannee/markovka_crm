@@ -317,6 +317,22 @@ button{touch-action:manipulation}
 .sewing-plan-pay h3{margin:0;font-size:13px;font-weight:600}
 .sewing-plan-pay strong{color:var(--accent);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sewing-plan-pay small{color:var(--text3);font-size:12px}
+.week-money{display:grid;gap:12px;max-width:680px}
+.week-money p{margin:0;color:var(--text3);font-size:13px}
+.week-money-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.week-money-summary>div,.week-money-panel{padding:10px 12px;border:1px solid var(--border);border-radius:11px;background:var(--card)}
+.week-money-summary dt,.week-money-row small{color:var(--text2);font-size:12px}
+.week-money-summary dd{margin:2px 0 0;color:var(--accent);font-size:clamp(16px,5vw,25px);font-weight:500;overflow-wrap:anywhere}
+.week-money-summary .week-money-net{background:var(--accent-bg)}
+.week-money dd,.week-money-row b{font-variant-numeric:tabular-nums}
+.week-money-panel h2{margin:0 0 3px;font-size:15px}
+.week-money-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--divider)}
+.week-money-row:last-child{border-bottom:0}
+.week-money-panel summary{cursor:pointer;min-height:32px}
+.week-money-panel summary>.week-money-row{display:inline-flex;width:calc(100% - 19px);vertical-align:middle;border-bottom:0}
+.week-money-panel[open] summary{margin-bottom:4px}
+.week-money-summary .is-negative{color:var(--red-ink)}
+
 .page-shell[data-page="more"]{max-width:800px}
 .more-profile{display:flex;align-items:center;gap:12px;padding:18px 20px;margin-bottom:22px;background:var(--card);border:1px solid var(--border);border-radius:16px}
 .more-profile-name{font-size:16px;font-weight:600}
@@ -2117,7 +2133,7 @@ function renderTabs(){
 }
 function tplMore(){
   const primary=appPrimaryIds();
-  const descriptions={'daily-letters':'Коллекции, синхронные пары и предпросмотр',finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
+  const descriptions={'daily-letters':'Коллекции, синхронные пары и предпросмотр',finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:role==='director'?'Выручка, заработок и остаток за неделю':'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
   const name=document.getElementById('h-user-name').textContent||masterName||(role==='director'?DIRECTOR_MASTER:'');
   const label=document.getElementById('h-role-lbl').textContent||'';
   let html='<div class="more-profile"><span class="person-avatar">'+uiText(name.slice(0,1))+'</span><div><div class="more-profile-name">'+uiText(name)+'</div><div class="more-profile-role">'+uiText(label)+(isPreviewMode?' · просмотр':'')+'</div></div></div>';
@@ -2242,8 +2258,8 @@ function renderTab(t){
   else if(t==='cal-master')m.innerHTML=tplCalendar(true);
   else if(t==='week')m.innerHTML=tplMyWeek(role==='director'?DIRECTOR_MASTER:masterName);
   else if(t==='add')m.innerHTML=tplAdd();
-  else if(t==='stats')m.innerHTML=tplStats();
-  else if(t==='finance'&&(role==='manager'||role==='director'))m.innerHTML=tplStats();
+  else if(t==='stats')m.innerHTML=role==='director'?tplDirectorWeekMoney():tplStats();
+  else if(t==='finance'&&(role==='manager'||role==='director'))m.innerHTML=role==='director'?tplDirectorWeekMoney():tplStats();
   else if(t==='payments')m.innerHTML=tplPayments();
   else if(t==='more')m.innerHTML=tplMore();
   else if(t==='fabrics')m.innerHTML=tplFabrics();
@@ -2270,7 +2286,7 @@ function renderTab(t){
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=compact-plan').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=week-money').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
@@ -7960,6 +7976,62 @@ function anModel(r){
  var names=Array.from(new Set(MASTERS.concat(orders.map(function(o){return o.master||'Не назначен';}))));
  var people=names.map(function(name){var own=closed.filter(function(o){return (o.master||'Не назначен')===name;}),made=ready.filter(function(o){return (o.master||'Не назначен')===name;}),shipped=sent.filter(function(o){return (o.master||'Не назначен')===name;});return {name:name,closed:own.length,toys:finSum(own,orderQty),ready:made.length,madeToys:finSum(made,orderQty),sent:shipped.length,sentToys:finSum(shipped,orderQty),calculated:finSum(own,calcMasterPay),paid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'advance',name)+anPayoutKindTotal(t,'postpay',name);}),list:own};}).filter(function(p){return p.closed||p.ready||p.sent||p.paid;});
  return {closed:closed,tx:tx,income:income,expense:expense,flow:income-expense,rev:finSum(closed,orderTotal),toys:finSum(closed,orderQty),costs:costs,dividend:dividend,net:costs.profit-dividend,people:people,cooPaid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'sasha');}),dividendPaid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'dividend');}),ready:ready.length,sent:sent.length};
+}
+function directorWeekMoney(list,extras,range){
+ var selected=list.filter(function(o){
+  if(isClosed(o))return anInside(anStamp(o.closedAt),range);
+  return ['work','ready','planned'].includes(o.status);
+ });
+ var selectedIds=new Set(selected.map(function(o){return o.id;}));
+ var pay=new Map();
+ var forecast={revenue:0,materials:0,tax:0,sewing:0,otherPay:0,extraPay:0,dividend:0,net:0,open:0,unassigned:0};
+ function addPay(name,amount){
+  name=name||'Без назначения';
+  pay.set(name,(pay.get(name)||0)+amount);
+ }
+ selected.forEach(function(o){
+  var cost=calcCosts(o);
+  forecast.revenue+=orderTotal(o);
+  forecast.materials+=cost.materials;
+  forecast.tax+=cost.tax;
+  forecast.sewing+=cost.master+cost.nastya;
+  forecast.otherPay+=cost.sasha;
+  forecast.dividend+=calcDividend(o);
+  if(!isClosed(o))forecast.open++;
+  if(!o.master)forecast.unassigned++;
+  addPay(o.master,cost.master);
+  if(cost.nastya)addPay('Настя · одежда',cost.nastya);
+ });
+ extras.forEach(function(t){
+  if(t.orderId?!selectedIds.has(t.orderId):!anInside(anStamp(t.created),range))return;
+  var amount=Number(t.amount)||0;
+  forecast.extraPay+=amount;
+  addPay(t.to,amount);
+ });
+ forecast.mine=pay.get(DIRECTOR_MASTER)||0;
+ pay.delete(DIRECTOR_MASTER);
+ forecast.people=Array.from(pay).sort(function(a,b){return a[0].localeCompare(b[0],'ru');});
+ forecast.net=forecast.revenue-forecast.materials-forecast.tax-forecast.sewing-forecast.otherPay-forecast.extraPay-forecast.dividend;
+ return forecast;
+}
+function tplDirectorWeekMoney(){
+ var range=getAnalyticsWeekRange(0),d=directorWeekMoney(orders,extraWorkTasks(),range);
+ function row(label,value){
+  return '<div class="week-money-row"><span>'+uiText(label)+'</span><b>'+fmt(value)+'</b></div>';
+ }
+ return '<section class="week-money" aria-label="Финансы недели">'
+  +'<p>'+uiText(overviewDate(+range.start)+' — '+overviewDate(+range.end))
+  +' · Прогноз, если закроются все текущие заказы</p>'
+  +'<dl class="week-money-summary"><div><dt>Выручка за неделю</dt><dd>'+fmt(d.revenue)+'</dd></div>'
+  +'<div class="week-money-net"><dt>Останется после выплат и расходов</dt><dd'+(d.net<0?' class="is-negative"':'')+'>'+fmt(d.net)+'</dd></div></dl>'
+  +'<section class="week-money-panel"><h2>Мой заработок</h2>'+row('Всего',d.mine+d.dividend)+row('Пошив и доп. работа',d.mine)+row('Дивиденды',d.dividend)+'</section>'
+  +'<section class="week-money-panel"><h2>Заработок швей</h2>'
+  +(d.people.length?d.people.map(function(p){return row(p[0],p[1]);}).join(''):'<p>Пока нет начислений по плану.</p>')+'</section>'
+  +'<details class="week-money-panel"><summary><span class="week-money-row"><span>Что вычли из выручки</span><b>'+fmt(d.revenue-d.net)+'</b></span></summary>'
+  +row('Швеи и пошив Даши',d.sewing)+row('Доп. работа',d.extraPay)+row('Комиссия COO',d.otherPay)
+  +row('Дивиденды Даши',d.dividend)+row('Материалы',d.materials)+row('Налог 5%',d.tax)+'</details>'
+  +'<p>Учитываем заказы, закрытые на этой неделе, и текущие заказы ('+d.open+' '+pluralZakaz(d.open)+'). Неделя считается по Владивостоку.'
+  +(d.unassigned?' Без назначенной швеи: '+d.unassigned+' '+pluralZakaz(d.unassigned)+'. Оплата по ним предварительная.':'')+'</p></section>';
 }
 function anDelta(value,prev,money){if(prev==null)return '';var d=value-prev;return '<small class="an-delta">К предыдущему периоду: '+(d>0?'+':'')+(money?fmt(d):d)+(prev>0?' ('+(d>0?'+':'')+Math.round(d/prev*100)+'%)':'')+'</small>';}
 function anMetric(label,value,note,delta){return '<div class="an-metric"><small>'+label+'</small><strong>'+value+'</strong><span>'+note+'</span>'+(delta||'')+'</div>';}
