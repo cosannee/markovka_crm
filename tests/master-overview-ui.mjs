@@ -56,9 +56,13 @@ try{
  assert.deepEqual(await page.evaluate(async()=>(await document.fonts.load('27px Gogol','М')).map(f=>f.status)),['loaded']);
  assert.equal(await page.locator('.daily-greeting h2').evaluate(el=>getComputedStyle(el).fontStyle),'italic');
  const weekPlan=page.locator('.mw-week-plan');
- assert.equal(await weekPlan.getAttribute('open'),null);
+ assert.equal(await weekPlan.getAttribute('open'),'');
+ const openWeek=weekPlan.getByRole('button',{name:'Открыть мою неделю'});
+ await openWeek.waitFor();
  await weekPlan.locator('summary').click();
- await weekPlan.getByRole('button',{name:'Открыть мою неделю'}).waitFor();
+ await openWeek.waitFor({state:'hidden'});
+ await weekPlan.locator('summary').click();
+ await openWeek.waitFor();
  await page.getByText(/Последнее внесение · 3 дек./).waitFor();
  assert.equal(await page.locator('.mw-shipping dd').allTextContents().then(x=>x.join(',')),'1,0');
  assert.equal(await page.getByText('Чужая задача').count(),0);

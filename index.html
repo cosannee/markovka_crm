@@ -2290,7 +2290,7 @@ function renderTab(t){
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
     const root=document.getElementById('master-week-root');
-    if(root)import('./master-overview.js?v=week-money').then(function(module){module.mount(root);}).catch(function(){
+    if(root)import('./master-overview.js?v=master-plan-open').then(function(module){module.mount(root);}).catch(function(){
       if(root.isConnected)root.innerHTML='<p class="mw-error" role="alert">Не удалось открыть обзор. Обновите страницу.</p>';
     });
   }
