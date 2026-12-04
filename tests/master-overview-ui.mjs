@@ -214,6 +214,40 @@ try{
  assert.equal(await money.locator('details').getAttribute('open'),null);
  await money.getByText('Что вычли из выручки').click();
  await money.getByText('Налог 5%',{exact:true}).waitFor();
+ const priorPays=await page.evaluate(()=>{
+  const order=(id,master,other)=>({id,num:id,master,status:'ready',items:[{price:10000,weightG:660,count:1}],...other});
+  const old=order('old-payout','Даша',{postpayPaid:true,financePayments:{postpay:{txId:'old-tx',at:Date.parse('2026-12-01T10:00:00Z')}}});
+  const fresh=order('fresh-payout','Даша',{postpayPaid:true,financePayments:{postpay:{txId:'fresh-tx',at:Date.parse('2026-11-28T10:00:00Z')}}});
+  const legacy=order('old-legacy','Вика',{postpayPaid:true});
+  const advance=order('advance-order','Света',{advancePaid:true,advancePayment:{txId:'adv-tx',amount:400}});
+  const missing=order('unknown-date','Юлия',{postpayPaid:true});
+  const voided=order('void-order','Цветочек',{postpayPaid:true});
+  const tx=(id,date,other)=>({id,kind:'tx',type:'expense',date,...other});
+  const records=[
+   tx('old-tx','2026-11-29'),
+   tx('fresh-tx','2026-11-30'),
+   tx('old-unallocated','2026-11-29',{source:'payout',category:'ЗП Вика',comment:'Готовые заказы · old-legacy'}),
+   tx('adv-tx','2026-11-29'),
+   tx('void-tx','2026-11-28',{voided:true,payoutLines:[{orderId:'void-order',type:'postpay'}]}),
+   tx('xw-tx','2026-11-29')
+  ];
+  const list=[old,fresh,legacy,advance,missing,voided];
+  const extras=[{id:'extra',to:'Даша',orderId:old.id,amount:150,done:true,payoutTxId:'xw-tx',paidAt:Date.parse('2026-12-01T10:00:00Z')}];
+  const baseline=directorWeekMoney(list,extras,getAnalyticsWeekRange(0),[]);
+  const actual=directorWeekMoney(list,extras,getAnalyticsWeekRange(0),records);
+  return {
+   actual,baseline,oldWage:calcMasterPay(old)+calcMasterPay(legacy),
+   freshWage:calcMasterPay(fresh), partialWage:calcMasterPay(advance)-400
+  };
+ });
+ assert.equal(priorPays.actual.revenue,60000);
+ assert.equal(priorPays.actual.net,priorPays.baseline.net);
+ assert.equal(priorPays.actual.dividend,priorPays.baseline.dividend);
+ assert.equal(priorPays.actual.mine,priorPays.freshWage);
+ assert.equal(priorPays.actual.paidBefore,priorPays.oldWage+400+150);
+ assert.equal(priorPays.actual.undatedPay,2);
+ assert.equal(Object.fromEntries(priorPays.actual.people)['Вика'],undefined);
+ assert.equal(Object.fromEntries(priorPays.actual.people)['Света'],priorPays.partialWage);
  await page.setViewportSize({width:320,height:812});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.evaluate(()=>{role=realRole='manager';renderTab('stats');});

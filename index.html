@@ -7981,14 +7981,53 @@ function anModel(r){
  var people=names.map(function(name){var own=closed.filter(function(o){return (o.master||'Не назначен')===name;}),made=ready.filter(function(o){return (o.master||'Не назначен')===name;}),shipped=sent.filter(function(o){return (o.master||'Не назначен')===name;});return {name:name,closed:own.length,toys:finSum(own,orderQty),ready:made.length,madeToys:finSum(made,orderQty),sent:shipped.length,sentToys:finSum(shipped,orderQty),calculated:finSum(own,calcMasterPay),paid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'advance',name)+anPayoutKindTotal(t,'postpay',name);}),list:own};}).filter(function(p){return p.closed||p.ready||p.sent||p.paid;});
  return {closed:closed,tx:tx,income:income,expense:expense,flow:income-expense,rev:finSum(closed,orderTotal),toys:finSum(closed,orderQty),costs:costs,dividend:dividend,net:costs.profit-dividend,people:people,cooPaid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'sasha');}),dividendPaid:finSum(tx.filter(function(t){return t.type==='expense';}),function(t){return anPayoutKindTotal(t,'dividend');}),ready:ready.length,sent:sent.length};
 }
-function directorWeekMoney(list,extras,range){
+function weekLaborPayments(transactions){
+ var dates=new Map(),lines=new Map(),legacy=new Map();
+ function remember(map,key,value){
+  var previous=map.get(key);
+  if(!previous||previous.date<value.date)map.set(key,value);
+ }
+ transactions.forEach(function(tx){
+  if(!tx||tx.kind!=='tx'||tx.type!=='expense'||tx.voided)return;
+  var date=anDay(tx.date)??anStamp(tx.created);
+  if(date===null)return;
+  dates.set(tx.id,date);
+  if(Array.isArray(tx.payoutLines)){
+   tx.payoutLines.forEach(function(line){
+    if(line.canceled||!line.orderId||!['advance','postpay'].includes(line.type))return;
+    if((tx.financeCancellations||[]).some(function(c){return c.orderId===line.orderId&&c.kind===line.type;}))return;
+    remember(lines,line.type+':'+line.orderId,{date:date,amount:line.amount});
+   });
+   return;
+  }
+  if(tx.source!=='payout'||!/^ЗП /.test(tx.category||''))return;
+  var comment=String(tx.comment||'');
+  var kind=/^готов(?:ый заказ|ые заказы)\s*·/i.test(comment)?'postpay':/^аванс(?:ы)?\s*·/i.test(comment)?'advance':'';
+  if(!kind)return;
+  payoutCommentNums(comment).forEach(function(num){
+   remember(legacy,[kind,tx.category,num].join(':'),{date:date,tx:tx});
+  });
+ });
+ return {dates:dates,lines:lines,legacy:legacy};
+}
+function weekLaborPayment(o,kind,index){
+ var payment=o.financePayments?.[kind],advance=kind==='advance'?o.advancePayment:null;
+ var line=index.lines.get(kind+':'+o.id);
+ var legacy=index.legacy.get([kind,'ЗП '+o.master,o.num].join(':'));
+ if(legacy&&(legacy.tx.financeCancellations||[]).some(function(c){return c.orderId===o.id&&c.kind===kind;}))legacy=null;
+ var date=index.dates.get(payment?.txId||advance?.txId)??line?.date??legacy?.date??anStamp(advance?.paidAt);
+ if(date===null&&!payment?.legacy)date=anStamp(payment?.at);
+ return {date:date,amount:Math.max(0,Number(payment?.amount??line?.amount??advance?.amount??finPaid(o,kind))||0)};
+}
+function directorWeekMoney(list,extras,range,transactions){
  var selected=list.filter(function(o){
   if(isClosed(o))return anInside(anStamp(o.closedAt),range);
   return ['work','ready','planned'].includes(o.status);
  });
  var selectedIds=new Set(selected.map(function(o){return o.id;}));
+ var paid=weekLaborPayments(transactions),weekStart=+range.start;
  var pay=new Map();
- var forecast={revenue:0,materials:0,tax:0,sewing:0,otherPay:0,extraPay:0,dividend:0,net:0,open:0,unassigned:0};
+ var forecast={revenue:0,materials:0,tax:0,sewing:0,otherPay:0,extraPay:0,dividend:0,net:0,open:0,unassigned:0,paidBefore:0,undatedPay:0};
  function addPay(name,amount){
   name=name||'Без назначения';
   pay.set(name,(pay.get(name)||0)+amount);
@@ -8003,14 +8042,27 @@ function directorWeekMoney(list,extras,range){
   forecast.dividend+=calcDividend(o);
   if(!isClosed(o))forecast.open++;
   if(!o.master)forecast.unassigned++;
-  addPay(o.master,cost.master);
+  var masterPay=cost.master;
+  if(o.postpayPaid){
+   var final=weekLaborPayment(o,'postpay',paid);
+   if(final.date!==null&&final.date<weekStart)masterPay=0;
+   else if(final.date===null)forecast.undatedPay++;
+  }
+  if(masterPay>0&&(o.advancePaid||o.financePayments?.advance)){
+   var advance=weekLaborPayment(o,'advance',paid);
+   if(advance.date!==null&&advance.date<weekStart)masterPay=Math.max(0,masterPay-advance.amount);
+  }
+  forecast.paidBefore+=cost.master-masterPay;
+  if(masterPay>0)addPay(o.master,masterPay);
   if(cost.nastya)addPay('Настя · одежда',cost.nastya);
  });
  extras.forEach(function(t){
   if(t.orderId?!selectedIds.has(t.orderId):!anInside(anStamp(t.created),range))return;
   var amount=Number(t.amount)||0;
   forecast.extraPay+=amount;
-  addPay(t.to,amount);
+  var payDate=t.done?(paid.dates.get(t.payoutTxId)??anStamp(t.paidAt)):null;
+  if(payDate!==null&&payDate<weekStart)forecast.paidBefore+=amount;
+  else addPay(t.to,amount);
  });
  forecast.mine=pay.get(DIRECTOR_MASTER)||0;
  pay.delete(DIRECTOR_MASTER);
@@ -8019,7 +8071,7 @@ function directorWeekMoney(list,extras,range){
  return forecast;
 }
 function tplDirectorWeekMoney(){
- var range=getAnalyticsWeekRange(0),d=directorWeekMoney(orders,extraWorkTasks(),range);
+ var range=getAnalyticsWeekRange(0),d=directorWeekMoney(orders,extraWorkTasks(),range,finance);
  function row(label,value){
   return '<div class="week-money-row"><span>'+uiText(label)+'</span><b>'+fmt(value)+'</b></div>';
  }
@@ -8034,6 +8086,9 @@ function tplDirectorWeekMoney(){
   +'<details class="week-money-panel"><summary><span class="week-money-row"><span>Что вычли из выручки</span><b>'+fmt(d.revenue-d.net)+'</b></span></summary>'
   +row('Швеи и пошив Даши',d.sewing)+row('Доп. работа',d.extraPay)+row('Комиссия COO',d.otherPay)
   +row('Дивиденды Даши',d.dividend)+row('Материалы',d.materials)+row('Налог 5%',d.tax)+'</details>'
+  +'<p>В заработке за пошив учтены выплаты этой недели и ещё не выплаченная работа.'
+  +(d.paidBefore?' Выплачено до начала недели и исключено из заработка '+fmt(d.paidBefore)+'.':'')
+  +(d.undatedPay?' Оплаченных заказов без даты выплаты в расчёте '+d.undatedPay+'.':'')+'</p>'
   +'<p>Учитываем заказы, закрытые на этой неделе, и текущие заказы ('+d.open+' '+pluralZakaz(d.open)+'). Неделя считается по Владивостоку.'
   +(d.unassigned?' Без назначенной швеи: '+d.unassigned+' '+pluralZakaz(d.unassigned)+'. Оплата по ним предварительная.':'')+'</p></section>';
 }
