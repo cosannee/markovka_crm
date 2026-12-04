@@ -25,7 +25,7 @@ try{
     if(p.p_catalog)window.mockLetterCatalog=p.p_catalog;
     return new Response(JSON.stringify({version:'test',catalog:window.mockLetterCatalog||{frequency:2,messages:[],pairs:[]}}),{status:200});
    }
-   if(url.includes('crm_daily_letter'))return new Response(JSON.stringify({text:'Послание для проверки',author:'Другой автор'}),{status:200});
+   if(url.endsWith('/crm_daily_letter'))return new Response(JSON.stringify(window.mockDailyLetter||{text:'Послание для проверки',author:'Другой автор'}),{status:200});
    if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',people:[{id:'master-overview-test',name:'Света'}],
     warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:1,checked_at:'2026-12-03T10:00:00Z'},{warehouse_id:'w1',material_id:'m2',quantity:12,checked_at:'2026-12-03T10:00:00Z'}],
     materials:[{id:'m1',name:'Нитки',unit:'шт.',active:true,category_id:'c1'},{id:'m2',name:'Подкладка',unit:'м',active:true,category_id:'c1'}],
@@ -42,6 +42,7 @@ try{
  });
  await page.getByText('Послание от Марковки',{exact:true}).waitFor();
  await page.getByText('Другой автор',{exact:true}).waitFor();
+ assert.equal(await page.locator('.daily-pair-mark').count(),0);
  assert.equal(await page.locator('#page-title').isVisible(),false);
  const monogram=page.locator('#tabs-bar .overview-monogram');
  assert.equal(await monogram.textContent(),'М');
@@ -207,5 +208,31 @@ try{
  await page.evaluate(()=>{role=realRole='manager';renderTab('stats');});
  assert.equal(await page.locator('.week-money').count(),0);
  await page.getByText('Результат за период',{exact:true}).waitFor();
- console.log('PASS master and director overview, weekly forecast, payments, expenses and mobile layout');
+ for(const [roleName,ownLine,otherLine,signature] of [
+  ['manager','Реплика Александры','Реплика Дарьи','Ярик'],
+  ['director','Реплика Дарьи','Реплика Александры','Марк']
+ ]){
+  await page.evaluate(({roleName,ownLine})=>{
+   role=realRole=roleName;
+   crmProfile={...crmProfile,id:roleName+'-pair',role};
+   window.mockDailyLetter={kind:'pair',text:ownLine,signature:'С любовью, Марковка',author:'Автор пары'};
+   renderTab('overview');
+  },{roleName,ownLine});
+  const letter=page.locator('#daily-greeting-root .daily-letter');
+  await letter.getByText(ownLine,{exact:true}).waitFor();
+  assert.deepEqual(await letter.locator(':scope > *').evaluateAll(nodes=>nodes.map(el=>el.tagName)),['SMALL','P']);
+  assert.equal(await letter.locator('.daily-pair-stars').textContent(),'✧✧');
+  await letter.getByText('У этого есть вторая сторона',{exact:true}).waitFor();
+  await letter.getByText('У второй участницы сегодня связанное послание.',{exact:true}).waitFor();
+  assert.equal(await page.getByText(otherLine,{exact:true}).count(),0);
+  await page.evaluate(signature=>{
+   crmProfile={...crmProfile,id:crmProfile.id+'-family'};
+   window.mockDailyLetter={kind:'family',text:'Личное послание',signature};
+   renderTab('overview');
+  },signature);
+  await letter.getByText(signature,{exact:true}).waitFor();
+  assert.equal(await letter.locator('.daily-pair-mark').count(),0);
+  await letter.getByText('Послание от Марковки',{exact:true}).waitFor();
+ }
+ console.log('PASS daily pair presentation, personal signatures, weekly forecast and mobile overview');
 }finally{await browser.close();}

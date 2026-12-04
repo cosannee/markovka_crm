@@ -14,11 +14,15 @@ export function moscowGreeting(now=new Date()){
 }
 function greetingHtml(name,message,now,notice='',preview=false){
  const greeting=moscowGreeting(now);
+ const pair=message?.kind==='pair';
+ const label=pair
+  ?'<small class="daily-pair-mark"><span class="daily-pair-stars" aria-hidden="true">✧✧</span><span>У этого есть вторая сторона</span><span class="daily-pair-hint">У второй участницы сегодня связанное послание.</span></small>'
+  :'<small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>';
+ const signature=!pair&&(message?.signature||(message?.author!=='Марковка'&&message?.author));
  return '<div class="daily-greeting"><time>'+escape(greeting.date)+'</time><h2>'+escape(greeting.text)+', '+escape(name)+'!</h2>'
-  +'<div class="daily-letter"><small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>'
+  +'<div class="daily-letter">'+label
   +(message?.text?'<p>'+escape(message.text)+'</p>'
-    +(message.signature||message.author&&message.author!=='Марковка'
-      ?'<small class="daily-signature">'+escape(message.signature||message.author)+'</small>':'')
+    +(signature?'<small class="daily-signature">'+escape(signature)+'</small>':'')
     +(preview?'<small class="daily-preview-note">Пример из подборки для мастеров</small>':'')
     :notice)
   +'</div></div>';
@@ -96,8 +100,7 @@ function paragraphField(label,name,value){
  return '<label>'+label+'<textarea name="'+name+'" rows="3" maxlength="700" required>'+escape(value)+'</textarea></label>';
 }
 function editorFields(item,pair){
- if(pair)return paragraphField('Для Дарьи','founderMessage',item.founderMessage)+textField('Подпись для Дарьи','founderSignature',item.founderSignature,180)+
-  paragraphField('Для Александры','cooMessage',item.cooMessage)+textField('Подпись для Александры','cooSignature',item.cooSignature,180);
+ if(pair)return paragraphField('Для Дарьи','founderMessage',item.founderMessage)+paragraphField('Для Александры','cooMessage',item.cooMessage);
  return '<div class="daily-edit-options"><label>Аудитория<select name="audience">'+selectOptions(audiences,item.audience)+'</select></label>'+
   '<label>Категория<select name="category">'+selectOptions(categories,item.category)+'</select></label>'+
   '<label>Тип<select name="kind" aria-label="Тип">'+selectOptions({ordinary:'Обычное',family:'Семейное'},item.kind)+'</select></label></div>'+
@@ -112,7 +115,7 @@ function getEditorValue(form,id){
 }
 function previewMarkup(item,pair){
  if(pair)return Object.keys(audiences).filter(a=>a!=='master').map(a=>greetingHtml(sampleNames[a],{
-  text:item[a+'Message'],signature:item[a+'Signature']
+  kind:'pair',text:item[a+'Message']
  })).join('');
  return greetingHtml(sampleNames[item.audience],item);
 }
@@ -200,7 +203,7 @@ export function mountAdmin(root){
    try{
     const rows=state.catalog[collection].slice();
     const index=rows.findIndex(row=>row.id===base.id);
-    if(index<0)rows.push(updated);else rows[index]=updated;
+    if(index<0)rows.push(updated);else rows[index]=pair?{...rows[index],...updated}:updated;
     await save({...state.catalog,[collection]:rows});
     dialog.close();
     if(root.isConnected)renderItems();

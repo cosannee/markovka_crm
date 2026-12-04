@@ -44,6 +44,9 @@
 .daily-letter p{margin:3px 0 0;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .daily-letter small{display:block;color:var(--accent);font-size:12px;font-weight:500}
 .daily-letter-star{margin-right:5px;color:var(--winter-gold)}
+.daily-letter .daily-pair-mark{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:2px 6px;margin-bottom:6px;color:var(--text2);font-weight:500}
+.daily-pair-stars{color:var(--accent);letter-spacing:.1em;white-space:nowrap}
+.daily-pair-hint{grid-column:2;color:var(--text3);font-weight:400}
 .daily-signature{margin-top:4px}
 .daily-tools,.daily-filters,.daily-frequency,.daily-edit-options{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .daily-tools button[aria-pressed=true]{background:var(--accent);color:white}
