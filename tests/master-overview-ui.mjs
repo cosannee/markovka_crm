@@ -56,7 +56,7 @@ try{
   return Math.abs(mark.x+mark.width/2-tab.x-tab.width/2)<1 && Math.abs(mark.y+mark.height/2-tab.y-tab.height/2)<1;
  });
  assert.equal(centered,true);
- assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(245, 239, 228)');
+ assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(251, 248, 241)');
  assert.equal(await page.locator('.mw-operations').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
  await page.setViewportSize({width:1024,height:812});
  assert.equal(await overviewTab.locator('.tab-label').isVisible(),true);
@@ -245,5 +245,19 @@ try{
   assert.equal(await letter.locator('.daily-pair-mark').count(),0);
   await letter.getByText('Послание от Марковки',{exact:true}).waitFor();
  }
- console.log('PASS daily pair presentation, personal signatures, weekly forecast and mobile overview');
+ await page.evaluate(()=>{
+  role=realRole='manager';orders=[];fSort='date';showArchive=true;
+  renderTab('list');
+ });
+ const back=page.locator('.archive-back');
+ assert.equal(await back.textContent(),'Вернуться к заказам');
+ await back.click();
+ const sort=page.getByRole('button',{name:'Сортировка: Сначала новые',exact:true});
+ assert.equal(await sort.textContent(),'Сначала новые');
+ await sort.click();
+ await page.locator('#drop-sort').getByText('Сначала старые',{exact:true}).click();
+ await page.getByRole('button',{name:'Сортировка: Сначала старые',exact:true}).waitFor();
+ assert.equal(await page.locator('.logout-btn').textContent(),'Выйти');
+ assert.equal(await page.locator('#to-top').textContent(),'Наверх');
+ console.log('PASS plain navigation labels, sorting, daily letters, weekly forecast and mobile overview');
 }finally{await browser.close();}

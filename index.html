@@ -11,9 +11,9 @@
 <link rel="apple-touch-icon" href="icon180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icon32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon192.png">
-<link rel="manifest" href="manifest.webmanifest?v=paper-brick">
+<link rel="manifest" href="manifest.webmanifest?v=light-paper">
 <meta name="apple-mobile-web-app-title" content="Марковка">
-<meta name="theme-color" content="#F5EFE4">
+<meta name="theme-color" content="#FBF8F1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <!-- Supabase Realtime: чужие правки приходят сразу, без ожидания опроса. Если библиотека
      не загрузилась, приложение работает как раньше — через периодический опрос. -->
@@ -61,7 +61,7 @@
 }
 .archive-foot{display:block;width:100%;margin:24px 0 40px;padding:14px;border:1px solid var(--border2);border-radius:14px;background:var(--bg3);color:var(--text2);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .archive-foot:hover{color:var(--text1);background:var(--border)}
-.to-top{position:fixed;right:16px;bottom:22px;z-index:390;width:44px;height:44px;border:1px solid var(--border2);border-radius:50%;background:var(--card);color:var(--text2);font-size:20px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:var(--sh2);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
+.to-top{position:fixed;right:16px;bottom:22px;z-index:390;min-width:52px;height:44px;padding:0 10px;border:1px solid var(--border2);border-radius:10px;background:var(--card);color:var(--text2);font-size:12px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:var(--sh2);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
 .to-top.show{opacity:1;pointer-events:auto}
 .to-top:hover{color:var(--text1)}
 body.has-save-bar .to-top{bottom:76px}
@@ -224,10 +224,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .butter-panel{background:var(--bg2);border-radius:var(--r2);padding:18px 20px}
 /* ── Спокойная панель · оформление и адаптивная навигация ── */
 :root{
-  --bg:#F5EFE4;--bg2:#EEE5D6;--bg3:#E8DBC9;--card:#FFFBF2;
-  --input-bg:#F0E8DC;--divider:#E7DCCE;
+  --bg:#FBF8F1;--bg2:#F3ECDF;--bg3:#EDE2D2;--card:#FFFDF9;
+  --input-bg:#F5EEE3;--divider:#EDE3D5;
   --accent:#9D3D31;--accent2:#803027;--accent-bg:#F3E2D9;--accent-ring:#9D3D3133;
-  --winter-gold:#8A6135;
   --on-accent:#FFFFFF;--butter:#EFE5D7;--chiffon:#F5F1DF;--disabled:#E9E0D5;
   --text1:#2F2923;--text2:#55483D;--text3:#66594D;--placeholder:#756455;
   --border:#E4D7C6;--border2:#D7C6B4;
@@ -289,6 +288,7 @@ button{touch-action:manipulation}
 .h-logo .logo-mark{height:28px;width:100px}
 .h-right{gap:8px;min-width:0}
 .h-role{color:var(--text2);background:var(--bg2);font-weight:500;padding:4px 8px}
+.h-right .logout-btn{font-size:12px;font-weight:500}
 .h-right #h-user-name{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header-context{display:none;color:var(--text3);font-size:13px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;align-items:stretch;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--card);border-top:0;box-shadow:none;overflow:visible;gap:4px}
@@ -618,7 +618,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=paper-brick">
-<link rel="stylesheet" href="master-overview.css?v=shipment-orders">
+<link rel="stylesheet" href="master-overview.css?v=light-paper">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -662,7 +662,7 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <div class="h-role" id="h-role-lbl"></div>
       <div id="h-preview-badge" style="display:none;background:var(--red-bg);color:var(--red-ink);font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px"></div>
       <button id="btn-switch-role" aria-label="Просмотр от лица сотрудника" title="Просмотр от лица сотрудника" class="btn-icon" style="display:none;font-size:13px;padding:4px 8px;border-radius:8px" onclick="showRoleSwitcher()">◉</button>
-      <button class="btn-icon" aria-label="Выйти" title="Выйти" onclick="logout()">↪</button>
+      <button class="btn-icon logout-btn" onclick="logout()">Выйти</button>
     </div>
   </div>
   <nav class="tabs" id="tabs-bar" aria-label="Основная навигация"></nav>
@@ -675,7 +675,7 @@ select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<button class="to-top" id="to-top" title="Наверх" onclick="scrollToTop()">↑</button>
+<button class="to-top" id="to-top" onclick="scrollToTop()">Наверх</button>
 
 <script>
 // Ставка материалов по заказу, ₽/г.
@@ -2271,7 +2271,7 @@ function renderTab(t){
   else if(t==='daily-letters'){
     m.innerHTML='<section id="daily-letters-admin" aria-label="Коллекции ежедневных посланий"></section>';
     const adminRoot=document.getElementById('daily-letters-admin');
-    import('./daily-letters.js?v=paired-mark').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
+    import('./daily-letters.js?v=plain-labels').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
       if(adminRoot.isConnected)adminRoot.textContent='Не удалось открыть коллекцию посланий.';
     });
   }
@@ -2280,7 +2280,7 @@ function renderTab(t){
     m.insertAdjacentHTML('afterbegin','<section id="daily-greeting-root" aria-label="Персональное приветствие"></section>');
     const greetingRoot=document.getElementById('daily-greeting-root');
     const greetingName=role==='manager'?'Саша':role==='director'?DIRECTOR_MASTER:(masterName||crmProfile?.name||'Мастер');
-    import('./daily-letters.js?v=paired-mark').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
+    import('./daily-letters.js?v=plain-labels').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
     if(role==='manager'&&!isPreviewMode){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
@@ -2376,7 +2376,7 @@ function tplList(){
 
   var html='';
   // В архиве путь назад должен быть виден сразу, а не после всего списка
-  if(showArchive)html+='<button class="archive-back" onclick="showArchive=false;listShown=LIST_PAGE_SIZE;renderTab(\'list\')">← Вернуться к заказам</button>';
+  if(showArchive)html+='<button class="archive-back" onclick="showArchive=false;listShown=LIST_PAGE_SIZE;renderTab(\'list\')">Вернуться к заказам</button>';
   if(role==='director'&&!showArchive){
     var dashaSdekOrders=sdekExportList();
     html+='<section class="card" style="padding:13px 15px;margin-bottom:10px;border-color:var(--border2)" aria-label="Заказы Даши, готовые к отправке">'
@@ -2385,7 +2385,7 @@ function tplList(){
       +'<div style="font-size:11px;color:var(--text3);margin-top:4px">Оплачены · готовы · накладные оформлены</div></div>'
       +'<strong style="font-size:15px;color:var(--accent);white-space:nowrap">'+dashaSdekOrders.length+' '+pluralZakaz(dashaSdekOrders.length)+'</strong>'
       +'</div>'
-      +(dashaSdekOrders.length?'<button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="navigateApp(\'sdek\')">Открыть СДЭК →</button>':'')
+      +(dashaSdekOrders.length?'<button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="navigateApp(\'sdek\')">Открыть СДЭК</button>':'')
       +'</section>';
   }
   html+='<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">'
@@ -2437,7 +2437,7 @@ function tplList(){
 
   // Sort
   html+='<div class="dropdown" style="position:relative">'
-    +'<button class="chip" data-drop="drop-sort" style="display:inline-flex;align-items:center;gap:4px">'+sortLabels[fSort]+' ↕</button>'
+    +'<button type="button" class="chip" data-drop="drop-sort" aria-label="Сортировка: '+sortLabels[fSort]+'">'+sortLabels[fSort]+'</button>'
     +'<div id="drop-sort" style="display:none;position:absolute;top:110%;right:0;background:var(--card);border-radius:12px;box-shadow:var(--sh2);z-index:100;min-width:140px;padding:6px">';
   Object.keys(sortLabels).forEach(function(k){
     if(k==='margin'&&!canFinance)return;
@@ -3322,7 +3322,7 @@ function tplWeekOverview(){
   html+='</div>';
   if(groups.check.length)html+='<button class="btn btn-secondary btn-full" style="margin:12px 0" onclick="setOverviewFilter(\'group\',\'check\')">Проверить данные · '+groups.check.length+'</button>';
   html+='</div></details>';
-  html+='<details class="dash-history"'+(overviewWeekOffset!==0?' open':'')+'><summary>События за календарную неделю</summary><section class="overview-week"><div class="overview-toolbar"><h2>Итоги недели</h2><div style="display:flex;gap:6px"><button class="btn btn-sm btn-secondary" aria-label="Предыдущая неделя" onclick="setOverviewFilter(\'week\',-1)">←</button><button class="btn btn-sm btn-secondary" aria-label="Следующая неделя" onclick="setOverviewFilter(\'week\',1)"'+(overviewWeekOffset===0?' disabled':'')+'>→</button></div></div>'
+  html+='<details class="dash-history"'+(overviewWeekOffset!==0?' open':'')+'><summary>События за календарную неделю</summary><section class="overview-week"><div class="overview-toolbar"><h2>Итоги недели</h2><div style="display:flex;gap:6px"><button class="btn btn-sm btn-secondary" aria-label="Предыдущая неделя" onclick="setOverviewFilter(\'week\',-1)">Назад</button><button class="btn btn-sm btn-secondary" aria-label="Следующая неделя" onclick="setOverviewFilter(\'week\',1)"'+(overviewWeekOffset===0?' disabled':'')+'>Дальше</button></div></div>'
     +'<p class="overview-note">'+overviewDate(bounds.start)+' — '+overviewDate(bounds.end-1)+' · Владивосток</p>'
     +'<div class="overview-totals"><span>Закрыли <b>'+stats.closed+'</b></span><span>Изготовили <b>'+stats.ready+'</b></span><span>Отправили <b>'+stats.sent+'</b></span></div>'
     +'<p class="overview-note">По сохранённым датам событий. Заказ может учитываться в нескольких итогах. Старые события без даты не включаются.'+(stats.missingSent?' Без даты отправки: '+stats.missingSent+'.':'')+'</p></section></details>';
@@ -3591,9 +3591,9 @@ function tplCalendar(isMasterView){
 
   return '<div class="card" style="margin-bottom:12px">'
     +'<div class="cal-header">'
-    +'<button class="cal-btn" onclick="calNav(-1,\''+tabId+'\')">←</button>'
+    +'<button class="cal-btn" onclick="calNav(-1,\''+tabId+'\')">Назад</button>'
     +'<div class="cal-title" style="text-transform:capitalize">'+moStr+'</div>'
-    +'<button class="cal-btn" onclick="calNav(1,\''+tabId+'\')">→</button>'
+    +'<button class="cal-btn" onclick="calNav(1,\''+tabId+'\')">Дальше</button>'
     +'</div>'
     +'<div class="cal-grid">'
     +['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(function(d){return'<div class="cal-dh">'+d+'</div>';}).join('')
@@ -4295,9 +4295,9 @@ function tplStats(){
   html+='</div>';
   if(finPeriod==='week'){
     html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">'
-      +'<button class="btn btn-sm btn-secondary" onclick="finWeekNav(-1)">← Пред.</button>'
+      +'<button class="btn btn-sm btn-secondary" onclick="finWeekNav(-1)">Назад</button>'
       +'<div style="font-size:12px;color:var(--text2);font-weight:600;text-align:center">'+r.label+'</div>'
-      +'<button class="btn btn-sm btn-secondary" onclick="finWeekNav(1)">След. →</button>'
+      +'<button class="btn btn-sm btn-secondary" onclick="finWeekNav(1)">Дальше</button>'
       +'</div>';
   }else if(finPeriod==='month'){
     var fmonths=[...new Set(orders.map(function(o){return o.month;}).filter(Boolean))].sort().reverse();
@@ -4701,9 +4701,9 @@ function tplWeeklyAnalytics(){
   if(analyticsPeriod==='week'){
     var isCurrentWeek=analyticsWeekOffset===0;
     html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">'
-      +'<button class="btn btn-sm btn-secondary" onclick="analyticsWeekNav(-1)">← Пред.</button>'
+      +'<button class="btn btn-sm btn-secondary" onclick="analyticsWeekNav(-1)">Назад</button>'
       +'<div style="font-size:12px;color:var(--text2);font-weight:600;text-align:center">'+r.label+'</div>'
-      +'<button class="btn btn-sm btn-secondary" onclick="analyticsWeekNav(1)"'+(isCurrentWeek?' disabled style="opacity:.4"':'')+'>След. →</button>'
+      +'<button class="btn btn-sm btn-secondary" onclick="analyticsWeekNav(1)"'+(isCurrentWeek?' disabled style="opacity:.4"':'')+'>Дальше</button>'
       +'</div>';
   }else if(analyticsPeriod==='month'){
     var months=[...new Set(orders.filter(function(o){return isClosed(o);}).map(function(o){var d=new Date(closedDate(o));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}))].sort().reverse();
@@ -5043,7 +5043,7 @@ function tplPayments(){
     if(other.length)html+='<details class="payout-rest"'+(!due.length?' open':'')+'><summary>Другие получатели · '+other.length+'</summary><div class="payout-list">'+other.map(personRow).join('')+'</div></details>';
     return html;
   }
-  html+='<button type="button" class="payout-back" onclick="setPayMaster(null)">← Все получатели</button>'
+  html+='<button type="button" class="payout-back" onclick="setPayMaster(null)">Все получатели</button>'
     +'<label for="payee-picker" class="section-lbl" style="display:block;margin:0 0 6px">Получатель</label><select id="payee-picker" class="payee-picker" onchange="setPayMaster(this.value)">';
   [['Мастера',payees.filter(function(pe){return pe.kind==='master';})],['Офис',payees.filter(function(pe){return pe.kind!=='master';})]].forEach(function(group){
     if(!group[1].length)return;
@@ -5275,7 +5275,7 @@ function payMsgText(o){
   var rest=Math.max(0,orderTotal(o)-(o.prepaid||0));
   var qty=orderQty(o);
   var subject=qty>1?'Ваши малыши готовы':((getItems(o)[0]||{}).gender==='girl'?'Ваша малышка готова':'Ваш малыш готов');
-  return 'Здравствуйте! 🤍 '+subject+', к оплате '+rest.toLocaleString('ru')+'₽,\n\n'
+  return 'Здравствуйте! '+subject+', к оплате '+rest.toLocaleString('ru')+'₽,\n\n'
     +'Оплатить можно переводом по номеру телефона. '+CLIENT_PAYMENT_DETAILS+'\n\n'
     +'После оплаты, пожалуйста, пришлите фото чека.';
 }
@@ -5291,7 +5291,7 @@ function shipMsgText(o){
   }
   var link=o.sdekNum?('https://my.cdek.ru/m/lkfl/order/'+o.sdekNum):'https://my.cdek.ru/m/lkfl/order/';
   return 'Здравствуйте! '+subj+', направляю ссылку на отслеживание:\n'+link+'\n\n'
-    +'Благодарю вас за терпение и доверие, будем рады обратной связи по получению! Хорошего дня 💫';
+    +'Благодарю вас за терпение и доверие, будем рады обратной связи по получению! Хорошего дня!';
 }
 function clientMsgBox(title,text){
   return '<div style="padding:12px 16px;border-bottom:1px solid var(--border)">'
@@ -5787,9 +5787,9 @@ function tplSvetaFinance(){
   if(sf==='week'){
     var isCurrentWeek=svetaWkOff===0;
     html+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">'
-      +'<button class="btn btn-sm btn-secondary" onclick="window.svetaWkOff='+(svetaWkOff-1)+';renderTab(\'finance\')">← Пред.</button>'
+      +'<button class="btn btn-sm btn-secondary" onclick="window.svetaWkOff='+(svetaWkOff-1)+';renderTab(\'finance\')">Назад</button>'
       +'<div style="font-size:12px;color:var(--text2);font-weight:600;text-align:center">'+rangeLabel+(isCurrentWeek?' <span style="font-size:10px;color:var(--text3)">(эта неделя)</span>':'')+'</div>'
-      +'<button class="btn btn-sm btn-secondary" '+(isCurrentWeek?'disabled style="opacity:.4"':' onclick="window.svetaWkOff='+(svetaWkOff+1)+';renderTab(\'finance\')"')+'>След. →</button>'
+      +'<button class="btn btn-sm btn-secondary" '+(isCurrentWeek?'disabled style="opacity:.4"':' onclick="window.svetaWkOff='+(svetaWkOff+1)+';renderTab(\'finance\')"')+'>Дальше</button>'
       +'</div>';
   }
 
@@ -5999,8 +5999,8 @@ function tplMyWeek(targetMaster){
       +'</div>'
       +body
       +'<div style="display:flex;gap:8px;margin-top:12px">'
-      +(colIdx>0&&!(role==='master'&&o.status==='ready')?'<button class="btn btn-sm btn-secondary" style="flex:1;justify-content:center" data-oid="'+o.id+'" onclick="event.stopPropagation();moveWeekCard(this.dataset.oid,-1)">← Назад</button>':'')
-      +(colIdx<WEEK_COLUMNS.length-1?'<button class="btn btn-sm btn-primary" style="flex:1;justify-content:center" data-oid="'+o.id+'" onclick="event.stopPropagation();moveWeekCard(this.dataset.oid,1)">Дальше →</button>':'')
+      +(colIdx>0&&!(role==='master'&&o.status==='ready')?'<button class="btn btn-sm btn-secondary" style="flex:1;justify-content:center" data-oid="'+o.id+'" onclick="event.stopPropagation();moveWeekCard(this.dataset.oid,-1)">Назад</button>':'')
+      +(colIdx<WEEK_COLUMNS.length-1?'<button class="btn btn-sm btn-primary" style="flex:1;justify-content:center" data-oid="'+o.id+'" onclick="event.stopPropagation();moveWeekCard(this.dataset.oid,1)">Дальше</button>':'')
       +'</div>'
       +'</div></div>';
   });
@@ -6040,7 +6040,7 @@ function tplMaster(){
     html+='</section>';
   }
   var masterEncouragements=[
-    'Спасибо за внимание к каждой детали 🤍',
+    'Спасибо за внимание к каждой детали.',
     'Ваше мастерство видно в каждой игрушке.',
     'Шаг за шагом — и всё складывается.',
     'Пусть работа сегодня идёт спокойно и в своём ритме.',
@@ -6053,7 +6053,7 @@ function tplMaster(){
     +'<div style="font-size:11px;color:var(--text3);margin-top:4px">Оплачены · готовы · накладные оформлены</div></div>'
     +'<strong style="font-size:15px;color:var(--accent);white-space:nowrap">'+sdekReadyOrders.length+' '+pluralZakaz(sdekReadyOrders.length)+'</strong>'
     +'</div>'
-    +(sdekReadyOrders.length?'<button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="navigateApp(\'sdek\')">Открыть СДЭК →</button>':'')
+    +(sdekReadyOrders.length?'<button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="navigateApp(\'sdek\')">Открыть СДЭК</button>':'')
     +'</section>'
     +'<div style="font-size:11px;color:var(--text3);margin:0 2px 10px">'+masterEncouragements[encouragementIndex]+'</div>';
   // Инструкция по статусам (раскрывающаяся)
@@ -6081,7 +6081,7 @@ function tplMaster(){
 
   html+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;position:relative">';
   // Архив — все выполненные заказы мастера
-  html+='<button class="chip'+(showArchive?' active':'')+'" onclick="showArchive=!showArchive;renderTab(\'master\')" style="display:inline-flex;align-items:center;gap:4px">'+(showArchive?'← К работе':'Архив'+(doneList.length?' ('+doneList.length+')':''))+'</button>';
+  html+='<button class="chip'+(showArchive?' active':'')+'" onclick="showArchive=!showArchive;renderTab(\'master\')" style="display:inline-flex;align-items:center;gap:4px">'+(showArchive?'К работе':'Архив'+(doneList.length?' ('+doneList.length+')':''))+'</button>';
   // Status dropdown
   html+='<div class="dropdown" style="position:relative">'
     +'<button class="chip'+(fStatus!=='all'?' active':'')+'" data-drop="drop-mstatus" style="display:inline-flex;align-items:center;gap:4px">'+statusLblM+' ▾</button>'
@@ -6143,7 +6143,7 @@ function tplMaster(){
       +(o.urgent?'<span class="badge b-urgent">Срочно</span>':'')
       +'</div>'
       +'<div style="font-size:12px;color:var(--text3);margin-top:3px">'+orderQty(o)+' шт. · '+moLbl(o.month)+'</div>'
-      +(o.status==='planned'?'<button type="button" class="order-master-sdek" data-oid="'+uiText(o.id)+'" onclick="openSdekOrder(this.dataset.oid)">Раздел СДЭК →</button>':'')
+      +(o.status==='planned'?'<button type="button" class="order-master-sdek" data-oid="'+uiText(o.id)+'" onclick="openSdekOrder(this.dataset.oid)">Раздел СДЭК</button>':'')
       +'</div>'
       +paramsM
       +'<div class="card-foot">'
@@ -6718,7 +6718,7 @@ function tplBank(){
   // ── Кнопки ──
   html+='<div style="display:flex;gap:8px;margin-bottom:14px">'
     +'<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openTxForm()">+ Операция вручную</button>'
-    +(role==='manager'?'<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openTxForm(null,\'transfer\')">⇄ Перевод</button>':'')
+    +(role==='manager'?'<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openTxForm(null,\'transfer\')">Перевод</button>':'')
     +'</div>';
 
   // ── Фильтры ──
@@ -6904,7 +6904,7 @@ function tplAiDraft(){
     var isInc=d.type==='income',isTr=d.type==='transfer';
     html+='<div style="background:var(--bg);border-radius:12px;padding:10px;margin-bottom:8px">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
-        +'<span style="font-size:11px;font-weight:700;color:'+(isTr?'var(--blue-ink)':(isInc?'var(--green-ink)':'var(--red-ink)'))+'">'+(isTr?'⇄ Перевод':(isInc?'↓ Доход':'↑ Расход'))+'</span>'
+        +'<span style="font-size:11px;font-weight:700;color:'+(isTr?'var(--blue-ink)':(isInc?'var(--green-ink)':'var(--red-ink)'))+'">'+(isTr?'Перевод':(isInc?'Доход':'Расход'))+'</span>'
         +'<button onclick="dropAiDraft('+i+')" style="background:none;border:none;color:var(--text3);font-size:20px;line-height:1;cursor:pointer">×</button>'
       +'</div>'
       +'<div class="form-grid">'
@@ -7803,7 +7803,7 @@ function tplStats(){
  var h=finBanner()+'<div class="fin-section-title">Сейчас · текущая работа</div><div class="fin-metrics">'+finMetric('Ждём от клиентов',fmt(wait),unpaid.length+' активных заказов')+finMetric('К выплате',fmt(finSum(finPeople(),finDue)),'Начисления мастерам и руководству')+finMetric('На расчётных счетах',fmt(balances.spendable),'Фактический остаток по банку')+'</div><div class="fin-note">Предоплаты за невыполненные заказы: <b>'+fmt(future)+'</b>. Они включены в остатки счетов, если поступления внесены в банк.</div><div class="fin-actions"><button class="btn btn-secondary btn-sm" onclick="finSetView(\'due\')">Выплаты</button><button class="btn btn-secondary btn-sm" onclick="finSetView(\'reconcile\')">Сверка</button><button class="btn btn-secondary btn-sm" onclick="navigateApp(\'bank\')">Банк</button></div>';
  h+=finWagePlan(active);
  h+='<div class="fin-section-title">Результат за период</div><div class="fin-tabs">'+[['week','Неделя'],['month','Месяц'],['custom','Период']].map(function(p){return '<button class="chip '+(finPeriod===p[0]?'active':'')+'" onclick="setFinPeriod(\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>';
- if(finPeriod==='week')h+='<div class="fin-period"><button class="btn btn-sm btn-secondary" onclick="finWeekNav(-1)">←</button><b>'+uiText(r.label)+'</b><button class="btn btn-sm btn-secondary" onclick="finWeekNav(1)">→</button></div>';
+ if(finPeriod==='week')h+='<div class="fin-period"><button class="btn btn-sm btn-secondary" onclick="finWeekNav(-1)">Назад</button><b>'+uiText(r.label)+'</b><button class="btn btn-sm btn-secondary" onclick="finWeekNav(1)">Дальше</button></div>';
  else if(finPeriod==='month')h+='<input type="month" value="'+uiText(r.monthKey||'')+'" onchange="setFinMonth(this.value)">';
  else h+='<div class="fin-period"><input type="date" value="'+finFrom+'" onchange="setFinFrom(this.value)"><input type="date" value="'+finTo+'" onchange="setFinTo(this.value)"></div>';
  var income=finSum(scope.filter(function(t){return t.type==='income';}),function(t){return t.amount;}),expense=finSum(scope.filter(function(t){return t.type==='expense';}),function(t){return t.amount;});
@@ -8061,7 +8061,7 @@ function tplWeeklyAnalytics(){
  if(!canSeeOverview())return '';
  var r=getAnalyticsRange(),m=anModel(r),pr=anPrevious(r),prev=pr?anModel(pr):null;
  var h='<div id="analytics-report" class="an-report"><div class="filters">'+[['week','Неделя'],['month','Месяц'],['all','Всё время']].map(function(p){return '<button class="chip '+(analyticsPeriod===p[0]?'active':'')+'" onclick="setAnalyticsPeriod(\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div>';
- if(analyticsPeriod==='week')h+='<div class="an-period"><button class="btn btn-sm btn-secondary" aria-label="Предыдущая неделя" onclick="analyticsWeekNav(-1)">←</button><b>'+uiText(r.label)+'</b><button class="btn btn-sm btn-secondary" aria-label="Следующая неделя" onclick="analyticsWeekNav(1)"'+(analyticsWeekOffset===0?' disabled':'')+'>→</button></div>';
+ if(analyticsPeriod==='week')h+='<div class="an-period"><button class="btn btn-sm btn-secondary" aria-label="Предыдущая неделя" onclick="analyticsWeekNav(-1)">Назад</button><b>'+uiText(r.label)+'</b><button class="btn btn-sm btn-secondary" aria-label="Следующая неделя" onclick="analyticsWeekNav(1)"'+(analyticsWeekOffset===0?' disabled':'')+'>Дальше</button></div>';
  else if(analyticsPeriod==='month')h+='<label class="an-month">Месяц <input type="month" max="'+anMonthNow()+'" value="'+r.monthKey+'" onchange="setAnalyticsMonth(this.value)"></label>';
  h+='<p class="fin-note">Владивосток · '+(prev?'Сравнение с полным предыдущим периодом: '+overviewDate(+pr.start)+' — '+overviewDate(+pr.end)+' '+(+r.end>Date.now()?'· Текущий период ещё не завершён.':''):'Все записи с сохранёнными датами.')+'</p>';
  h+='<h2>Движение денег</h2><p class="fin-note">По внесённым операциям банка, все направления. Включает авансы, возвраты и выводы. Внутренние переводы, корректировки остатков и отменённые операции исключены. Это не прибыль.</p><div class="an-grid">'

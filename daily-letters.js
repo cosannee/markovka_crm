@@ -17,7 +17,7 @@ function greetingHtml(name,message,now,notice='',preview=false){
  const pair=message?.kind==='pair';
  const label=pair
   ?'<small class="daily-pair-mark"><span class="daily-pair-stars" aria-hidden="true">✧✧</span><span>У этого есть вторая сторона</span><span class="daily-pair-hint">У второй участницы сегодня связанное послание.</span></small>'
-  :'<small><span class="daily-letter-star" aria-hidden="true">✦</span><span>Послание от Марковки</span></small>';
+  :'<small>Послание от Марковки</small>';
  const signature=!pair&&(message?.signature||(message?.author!=='Марковка'&&message?.author));
  return '<div class="daily-greeting"><time>'+escape(greeting.date)+'</time><h2>'+escape(greeting.text)+', '+escape(name)+'!</h2>'
   +'<div class="daily-letter">'+label
