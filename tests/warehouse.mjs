@@ -92,6 +92,11 @@ await test('clothing fabric stock levels preserve exact amounts and protect conc
  const latest=result.history.find(e=>e.material_id===fabric);
  assert.equal(latest.before_value.stock_level,'very_low');
  assert.equal(latest.after_value.stock_level,'low');
+ await inventory(line(fabric,0,2));
+ result=await read();
+ const zero=result.balances.find(b=>b.material_id===fabric);
+ assert.equal(zero.quantity,0);
+ assert.equal(zero.stock_level,null);
  await db.exec('reset role');
 });
 await test('bouclé uses the same stock levels',async()=>{

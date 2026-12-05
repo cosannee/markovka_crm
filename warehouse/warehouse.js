@@ -5,7 +5,8 @@ const units=['м','см','кг','г','шт.','упаковка'];
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=s=>{if(String(s).trim()==='')throw Error('Введите количество');const n=Number(String(s).replace(',','.'));if(!Number.isFinite(n)||n<0||Math.abs(n*1000-Math.round(n*1000))>0.00001)throw Error('Количество должно быть неотрицательным, до 3 знаков после запятой');return n;};
 const stockLevels={
- very_low:{label:'Очень мало',range:'меньше 0,5 м',upper:0.5},
+ none:{label:'Нет в наличии',range:'0 м',upper:0},
+ very_low:{label:'Очень мало',range:'есть остаток, меньше 0,5 м',upper:0.5},
  low:{label:'Мало',range:'от 0,5 м, меньше 1 м',upper:1},
  normal:{label:'Нормально',range:'от 1 до 2 м',upper:2},
  high:{label:'Много',range:'больше 2 м',upper:Infinity}
@@ -39,10 +40,11 @@ function levelFromBalance(balance){
  if(balance?.stock_level)return balance.stock_level;
  if(balance?.quantity==null||String(balance.quantity).trim()==='')return '';
  const qty=Number(balance.quantity);
- return qty<0.5?'very_low':qty<1?'low':qty<=2?'normal':'high';
+ return qty===0?'none':qty<0.5?'very_low':qty<1?'low':qty<=2?'normal':'high';
 }
 function balanceText(balance,unit){
  if(balance?.stock_level)return stockLevels[balance.stock_level].label;
+ if(unit==='м'&&balance?.quantity!=null&&Number(balance.quantity)===0)return stockLevels.none.label;
  return balance?.quantity==null?'Не проверено':fmt(balance.quantity)+(unit?' '+unit:'');
 }
 function levelSelect(attrs,current,compact=false){
@@ -272,7 +274,7 @@ function master(asMaster=false){
  let h=admin?`<div class="wh-toolbar wh-master-tools"><select aria-label="Склад мастера" id="wh-person">${data.warehouses.map(x=>option(x.id,own(x),w?.id)).join('')}</select>${w?button('Как видит мастер','preview-master'):''}<details class="wh-tools"><summary>Настройки</summary><div>${button('Назначения и нормы','assign',`data-person="${w?.owner_id||''}"`)}${w?button('Периодичность','settings'):''}</div></details></div>`:'<h2 class="wh-section-title">Мой склад</h2>';
  h+='<details class="wh-guide"><summary>Как работать со складом</summary><ol>'
   +'<li>Откройте категорию и нажмите на остаток нужного материала.</li>'
-  +'<li>Введите фактическое количество в указанной единице. Для тканей одежды и букле выберите оценку. Если материала нет, укажите 0 или «Очень мало» для ткани.</li>'
+  +'<li>Введите фактическое количество в указанной единице. Для тканей одежды и букле выберите оценку. Если материала нет, укажите 0 или выберите «Нет в наличии» для ткани.</li>'
   +'<li>Нажмите «Сохранить». Дождитесь подтверждения. Если количество прежнее, сохраните его как есть, чтобы обновить дату сверки.</li>'
   +'<li>Раз в две недели сверяйте все позиции. Можно сохранять по одной. Когда заказанный материал поступит, внесите фактический остаток.</li></ol></details>';
  const stock=rows(w);
@@ -514,7 +516,7 @@ function lineVersions(r){return {material_id:r.m.id,version:r.b?.version||0,assi
 function stockValue(m,value){
  if(usesStockLevel(m)){
   if(!Object.hasOwn(stockLevels,value))throw Error('Выберите остаток для «'+m.name+'»');
-  return {stock_level:value};
+  return value==='none'?{quantity:0}:{stock_level:value};
  }
  const quantity=number(value);
  if(['шт.','упаковка'].includes(m.unit)&&!Number.isInteger(quantity))throw Error('Введите целое количество для «'+m.name+'»');
@@ -568,6 +570,7 @@ async function command(payload,retry=false,queuedItems=null){
   await pendingStore('delete',null,key);
   if(key!==ownerKey)return;
   pending=null;if(inventory){draft={};editingStock='';}error='Сохранено на сервере';
+  document.dispatchEvent(new Event('crm-stock-saved'));
   if(inventory)saveNotice={type:'success',title:'Успешно сохранено',text:'Сервер подтвердил запись остатков.'};
   try{const next=await rpc('crm_stock_read',{});if(key!==ownerKey)return;data=next;}
   catch(e){

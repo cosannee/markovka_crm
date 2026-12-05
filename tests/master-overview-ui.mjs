@@ -4,7 +4,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
 try{
  const page=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
- const types={'/':'text/html','/fonts/gogol-regular.woff2':'font/woff2','/master-overview.js':'text/javascript','/daily-letters.js':'text/javascript','/master-overview.css':'text/css','/warehouse/warehouse.js':'text/javascript','/warehouse/warehouse.css':'text/css'};
+ const types={'/':'text/html','/clothing-fabric.js':'text/javascript','/fonts/gogol-regular.woff2':'font/woff2','/master-overview.js':'text/javascript','/daily-letters.js':'text/javascript','/master-overview.css':'text/css','/warehouse/warehouse.js':'text/javascript','/warehouse/warehouse.css':'text/css'};
  await page.clock.setFixedTime(new Date('2026-12-04T13:59:59Z'));
  await page.route('http://127.0.0.1:4173/**',async route=>{
   const path=new URL(route.request().url()).pathname;
@@ -26,6 +26,7 @@ try{
     return new Response(JSON.stringify({version:'test',catalog:window.mockLetterCatalog||{frequency:2,messages:[],pairs:[]}}),{status:200});
    }
    if(url.endsWith('/crm_daily_letter'))return new Response(JSON.stringify(window.mockDailyLetter||{text:'Послание для проверки',author:'Другой автор'}),{status:200});
+   if(url.includes('crm_stock_read')&&window.clothingStockFixture)return new Response(JSON.stringify(window.clothingStockFixture),{status:200});
    if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',people:[{id:'master-overview-test',name:'Света'}],
     warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:1,checked_at:'2026-12-03T10:00:00Z'},{warehouse_id:'w1',material_id:'m2',quantity:12,checked_at:'2026-12-03T10:00:00Z'}],
     materials:[{id:'m1',name:'Нитки',unit:'шт.',active:true,category_id:'c1'},{id:'m2',name:'Подкладка',unit:'м',active:true,category_id:'c1'}],
@@ -327,5 +328,34 @@ try{
   renderTab('master');
  });
  assert.equal(await page.locator('.orders-total').textContent(),'Заказов: 1 · Игрушек: 1');
- console.log('PASS plain navigation labels, sorting, daily letters, weekly forecast and mobile overview');
+ await page.evaluate(()=>{
+  role=realRole='manager';crmProfile={...crmProfile,id:'clothing-manager',role};fStatus='all';showArchive=false;search='';
+  window.clothingStockFixture={
+   categories:[{id:'clothes',name:'Ткани одежда'}],people:[{id:'p',name:'Света'}],warehouses:[{id:'w',owner_id:'p'}],
+   materials:[{id:'m7',category_id:'clothes',sku:'Н7',name:'Жёлтый муслин',active:true},{id:'m5',category_id:'clothes',sku:'Н5-ХЛОПОК',name:'Н5 · Хлопок',active:true}],
+   assignments:[{warehouse_id:'w',material_id:'m7',active:true},{warehouse_id:'w',material_id:'m5',active:true}],
+   balances:[{warehouse_id:'w',material_id:'m7',stock_level:'very_low'},{warehouse_id:'w',material_id:'m5',quantity:0}]
+  };
+  orders=[{id:'fabric-1',num:'Т-001',master:'Света',status:'work',items:[{toyType:'Мишка',count:1,clothes:'Комбинезон №7 / Воротничок №5'}]}];
+  renderTab('list');
+ });
+ const fabricOrder=page.locator('#c-fabric-1');
+ await fabricOrder.locator('.clothing-stock-red').getByText('Очень мало',{exact:true}).waitFor();
+ await fabricOrder.getByText('Нет в наличии',{exact:true}).waitFor();
+ await fabricOrder.getByRole('button',{name:'Изменить одежду'}).click();
+ const clothing=page.locator('#quick-clothes-modal');
+ assert.equal(await clothing.getByLabel('Комбинезон',{exact:false}).inputValue(),'Н7');
+ await clothing.locator('[data-fabric-picker="collar"]').selectOption('Н7');
+ await clothing.getByLabel('Примечание к одежде').fill('Без сборки');
+ await clothing.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await fabricOrder.getByText('Без сборки',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>orders[0].items[0].clothes),'Комбинезон Н7 / Воротничок Н7\nПримечание: Без сборки');
+ const parseClothes=await page.evaluate(()=>[
+  ClothingFabric.read('4-комбинезончик и 11-воротничок'),
+  ClothingFabric.read('Комбинезон Н6, воротничок 11 и 16 вместе'),
+  ClothingFabric.read('Воротник — жёлтый муслин в мушку'),
+  ClothingFabric.read('Н10')
+ ]);
+ assert.deepEqual(parseClothes.map(({coverall,collar})=>[coverall,collar]),[['Н4','Н11'],['Н6',''],['','Н7'],['','']]);
+ console.log('PASS clothing fields, warehouse colours, plain navigation and weekly overview');
 }finally{await browser.close();}

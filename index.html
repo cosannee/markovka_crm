@@ -14,6 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=light-paper">
 <meta name="apple-mobile-web-app-title" content="Марковка">
 <meta name="theme-color" content="#FBF8F1">
+<script src="clothing-fabric.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <!-- Supabase Realtime: чужие правки приходят сразу, без ожидания опроса. Если библиотека
      не загрузилась, приложение работает как раньше — через периодический опрос. -->
@@ -311,6 +312,14 @@ button{touch-action:manipulation}
 .page-eyebrow{font-size:12px;color:var(--text3);margin-bottom:5px}
 .page-title{font-size:28px;line-height:1.15;letter-spacing:-.7px;font-weight:600;margin:0;color:var(--text1)}
 .page-new{white-space:nowrap;flex-shrink:0}
+.clothing-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.clothing-note{grid-column:1/-1;margin-bottom:8px}
+.clothing-stock{display:block;color:var(--text3);font-size:11px;font-weight:500;overflow-wrap:anywhere}
+.clothing-stock:empty{display:none}
+.clothing-stock:is(.clothing-stock-red,.clothing-stock-yellow,.clothing-stock-green)::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
+.clothing-stock-red{color:var(--red-ink)}
+.clothing-stock-yellow{color:var(--orange-ink)}
+.clothing-stock-green{color:var(--green-ink)}
 .orders-total{margin:0 0 10px;color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums}
 .page-new svg{width:16px;height:16px}
 .main{max-width:none;padding:0;margin:0;width:100%;min-width:0}
@@ -2254,11 +2263,11 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=stock-table-v6').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=fabric-availability').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
-  if(t==='list'){m.innerHTML=tplList();updateToTop();return;}
+  if(t==='list'){m.innerHTML=tplList();refreshClothingStock(m);updateToTop();return;}
   else if(t==='calendar')m.innerHTML=tplCalendar(false);
   else if(t==='cal-master')m.innerHTML=tplCalendar(true);
   else if(t==='week')m.innerHTML=tplMyWeek(role==='director'?DIRECTOR_MASTER:masterName);
@@ -2286,7 +2295,7 @@ function renderTab(t){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
       const badge=document.getElementById('overview-stock-count');
-      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=stock-table-v6').then(function(){
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=fabric-availability').then(function(){
         CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';});
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
@@ -2300,6 +2309,7 @@ function renderTab(t){
   else if(t==='finance')m.innerHTML=tplSvetaFinance();
   else if(t==='todos'){m.innerHTML=tplTasks();updateToTop();return;}
   else m.innerHTML=tplMaster();
+  if(t==='master'||t==='add')refreshClothingStock(m);
   updateToTop();
 }
 
@@ -2364,6 +2374,7 @@ function renderListCards(){
   if(!cardsEl){renderTab('list');return;}
   var list=getFilteredOrders();
   cardsEl.innerHTML=listCardsHtml(list);
+  refreshClothingStock(cardsEl);
   if(moreEl)moreEl.innerHTML=listMoreBtnHtml(list);
   var lbl=document.getElementById('list-count-lbl');
   if(lbl)lbl.textContent=ordersListTotal(list);
@@ -2568,6 +2579,65 @@ function toggleCard(id){
   if(isOpen)expandedCards.delete(id);else expandedCards.add(id);
 }
 
+function clothingAvailability(code,master){
+  return '<small class="clothing-stock" data-clothing-stock data-fabric="'+uiText(code)+'" data-master="'+uiText(master||'')+'"></small>';
+}
+var clothingStockCache=null;
+function refreshClothingStock(scope=document){
+  var fields=Array.from(scope.querySelectorAll('[data-clothing-stock]'));
+  function value(node){
+    var picker=node.parentElement.querySelector('[data-fabric-picker]');
+    return picker?{code:picker.value,master:node.closest('#quick-clothes-modal')?node.dataset.master:(v('emas')||v('fmas')||node.dataset.master)}
+      :{code:node.dataset.fabric,master:node.dataset.master};
+  }
+  var profile=crmProfile?.id||crmProfile?.user_id;
+  if(!profile||!fields.some(function(node){var item=value(node);return item.code&&item.master;})){
+    fields.forEach(function(node){node.textContent='';node.className='clothing-stock';});
+    return;
+  }
+  if(!clothingStockCache||clothingStockCache.profile!==profile||Date.now()-clothingStockCache.created>30000){
+    var entry={profile:profile,created:Date.now()};
+    entry.request=sbFetch(SB_URL+'/rest/v1/rpc/crm_stock_read',{
+      method:'POST',headers:{...sbHeaders(),'Content-Type':'application/json'},body:'{}'
+    }).then(function(response){
+      if(!response.ok)throw Error('Склад недоступен');
+      return response.json();
+    }).then(ClothingFabric.index).catch(function(){
+      if(clothingStockCache===entry)clothingStockCache=null;
+      return function(){return {label:'Остаток временно недоступен'};};
+    });
+    clothingStockCache=entry;
+  }
+  var request=clothingStockCache.request;
+  request.then(function(lookup){
+    if((crmProfile?.id||crmProfile?.user_id)!==profile||(clothingStockCache&&clothingStockCache.request!==request))return;
+    fields.forEach(function(node){
+      if(!node.isConnected)return;
+      var item=value(node);
+      var stock=item.code&&item.master?lookup(item.code,item.master):null;
+      node.textContent=stock?.label||'';
+      node.className='clothing-stock'+(stock?.tone?' clothing-stock-'+stock.tone:'');
+      node.title=stock?.name||'';
+    });
+  });
+}
+document.addEventListener('crm-stock-saved',function(){clothingStockCache=null;refreshClothingStock();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){clothingStockCache=null;refreshClothingStock();}});
+function clothingFields(text,master){
+  var clothes=ClothingFabric.read(text);
+  function picker(name,label){
+    return '<label class="fg"><span>'+label+'</span><select data-fabric-picker="'+name+'" onchange="refreshClothingStock(this.closest(\'.clothing-fields\'))">'
+      +'<option value="">Не выбрано</option>'+ClothingFabric.codes.map(function(code){
+        return '<option value="'+code+'"'+(clothes[name]===code?' selected':'')+'>'+code+'</option>';
+      }).join('')+'</select>'+clothingAvailability('',master)+'</label>';
+  }
+  return '<div class="clothing-fields">'+picker('coverall','Комбинезон')+picker('collar','Воротничок')
+    +'<label class="fg clothing-note"><span>Примечание к одежде</span><textarea rows="2" class="it-clothes" placeholder="Например: без сборки">'+uiText(clothes.note)+'</textarea></label></div>';
+}
+function readClothingFields(root){
+  return ClothingFabric.write(root.querySelector('[data-fabric-picker="coverall"]').value,
+    root.querySelector('[data-fabric-picker="collar"]').value,root.querySelector('.it-clothes').value);
+}
 function orderPassportItems(o,showOrderComment,canEditClothes){
   var items=getItems(o),html='<div class="order-passport" aria-label="Состав заказа">';
   items.forEach(function(it){
@@ -2576,14 +2646,19 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.weightG)meta.push(it.weightG+' г');
     if(it.heightCm)meta.push(it.heightCm+' см');
     if(it.gender)meta.push(({boy:'Мальчик',girl:'Девочка'}[it.gender]||it.gender));
-    var rows=[['Одежда',it.clothes]];
+    var clothing=ClothingFabric.read(it.clothes),rows=[];
+    if(clothing.coverall||clothing.collar){
+      rows.push(['Комбинезон',clothing.coverall,true],['Воротничок',clothing.collar,true]);
+    }
+    if(clothing.note||!rows.length)rows.push(['Одежда',clothing.note]);
     if(it.embCount)rows.push(['Вышивка','×'+it.embCount+(it.embText?' «'+it.embText+'»':'')]);
     if(it.bandOn)rows.push(['Повязка',it.bandColor||'цвет не указан']);
     if(it.capOn)rows.push(['Колпачок',it.capColor||'цвет не указан']);
     html+='<section class="order-passport-item"><div class="order-passport-title"><strong>'+uiText(it.toyType||'Игрушка')+'</strong><span>'+uiText(meta.join(' · '))+'</span></div><div class="order-passport-grid">';
-    rows.forEach(function(row){
-      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(row[0]==='Одежда'&&canEditClothes?' order-clothes-value':'')+'">'+uiText(row[1]||'—');
-      if(row[0]==='Одежда'&&canEditClothes)html+='<button type="button" class="order-clothes-edit" aria-label="Изменить одежду" title="Изменить одежду" data-oid="'+uiText(o.id)+'" data-index="'+items.indexOf(it)+'" onclick="event.stopPropagation();openQuickClothesEdit(this.dataset.oid,Number(this.dataset.index))">✎</button>';
+    rows.forEach(function(row,rowIndex){
+      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(rowIndex===0&&canEditClothes?' order-clothes-value':'')+'">'+uiText(row[1]||'—');
+      if(row[2]&&row[1])html+=clothingAvailability(row[1],o.master);
+      if(rowIndex===0&&canEditClothes)html+='<button type="button" class="order-clothes-edit" aria-label="Изменить одежду" title="Изменить одежду" data-oid="'+uiText(o.id)+'" data-index="'+items.indexOf(it)+'" onclick="event.stopPropagation();openQuickClothesEdit(this.dataset.oid,Number(this.dataset.index))">✎</button>';
       html+='</b>';
     });
     html+='</div>';
@@ -2923,22 +2998,20 @@ function openQuickClothesEdit(id,index){
   var label=(item.toyType||'Игрушка')+((parseInt(item.count)||1)>1?' ×'+item.count:'');
   el.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="quick-clothes-title">'
     +'<div id="quick-clothes-title" class="modal-title">Одежда · '+esc(label)+'</div>'
-    +'<div class="fg"><label for="quick-clothes-value">Номера и выбранные вещи</label>'
-    +'<input id="quick-clothes-value" type="text" maxlength="240" value="'+esc(item.clothes||'')+'" placeholder="Например: Костюм №10 / Воротник №16" autocomplete="off"></div>'
+    +clothingFields(item.clothes,o.master)
     +'<div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">Отмена</button>'
     +'<button type="button" class="btn btn-primary" data-oid="'+uiText(id)+'" data-index="'+index+'" onclick="saveQuickClothes(this.dataset.oid,Number(this.dataset.index),this)">Сохранить</button></div>'
     +'</div>';
   document.body.appendChild(el);
   el.addEventListener('click',function(e){if(e.target===el)closeModal();});
-  var input=document.getElementById('quick-clothes-value');
-  input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();el.querySelector('.btn-primary').click();}});
-  setTimeout(function(){input.focus();input.select();},80);
+  refreshClothingStock(el);
+  el.querySelector('select').focus();
 }
 async function saveQuickClothes(id,index,button){
   if(!canManageOrders()){toast('Изменять данные заказа может только руководство');return;}
-  var o=orders.find(function(x){return x.id===id;}),input=document.getElementById('quick-clothes-value');
-  if(!o||!input)return;
-  var value=input.value.trim();
+  var o=orders.find(function(x){return x.id===id;}),dialog=document.getElementById('quick-clothes-modal');
+  if(!o||!dialog)return;
+  var value=readClothingFields(dialog);
   var items=getItems(o);
   if(!items[index])return;
   if(Array.isArray(o.items)&&o.items.length)o.items[index].clothes=value;
@@ -3814,7 +3887,7 @@ async function parseOrderWithAI(){
         bandOn:!!it.bandOn||!!it.bandColor,bandColor:it.bandColor||'',capOn:!!it.capOn||!!it.capColor,capColor:it.capColor||'',
         clothes:it.clothes||'',gender:it.gender||'',comment:it.comment||''
       });}).join('');
-      renumberItems('items-container');
+      renumberItems('items-container');refreshClothingStock();
       previewMasterPay();
     }
     document.getElementById('ai-block').style.display='none';
@@ -3849,7 +3922,7 @@ function itemBlockHtml(d){
     +'<div class="fg"><label>Рост (см)</label><input class="it-hcm" type="number" placeholder="56" value="'+(d.heightCm||'')+'"></div>'
     +'<div class="fg"><label>Цена (₽)</label><input class="it-price" type="number" placeholder="14000" value="'+(d.price||'')+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Пол малыша</label><select class="it-gender"><option value="">Не указан</option><option value="boy"'+(d.gender==='boy'?' selected':'')+'>Мальчик</option><option value="girl"'+(d.gender==='girl'?' selected':'')+'>Девочка</option></select></div>'
-    +'<div class="fg span2"><label>Одежда</label><input class="it-clothes" placeholder="Размер, цвет, тип..." value="'+esc(d.clothes)+'"></div>'
+    +clothingFields(d.clothes)
     +'</div>'
     +'<label class="checkbox-row"><input type="checkbox" class="it-emb"'+(embOn?' checked':'')+' onchange="toggleItemEmb(this)"> Вышивка (+400₽ мастеру за каждую)</label>'
     +'<div class="it-emb-row" style="display:'+(embOn?'block':'none')+';padding:4px 0 4px 24px">'
@@ -3916,7 +3989,7 @@ function readItemsFrom(containerId){
       heightCm:parseFloat(b.querySelector('.it-hcm').value)||0,
       price:parseFloat(b.querySelector('.it-price').value)||0,
       gender:b.querySelector('.it-gender').value,
-      clothes:b.querySelector('.it-clothes').value.trim(),
+      clothes:readClothingFields(b),
       embCount:embOn?(parseInt(b.querySelector('.it-embc').value)||1):0,
       embText:embOn?b.querySelector('.it-embtext').value.trim():'',
       bandOn:bandOn,
@@ -3950,7 +4023,7 @@ function tplAdd(){
     +'<div class="fg"><label>Телефон</label><input id="fp" type="tel" placeholder="+7 900 000-00-00"></div>'
     +'<div class="fg"><label>Город и адрес</label><input id="fa" placeholder="Москва, ул. Ленина 1"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="fig" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay()">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay();refreshClothingStock()">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label for="fst">Статус</label><select id="fst" onchange="updateWeekMasterOptions(\'fmas\',this.value)">'+orderStatusOptions(null).map(function(k){return'<option value="'+k+'">'+STATUSES[k].label+'</option>';}).join('')+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц производства</label><input id="fm" type="month" style="width:100%" value="'+dm+'" oninput="updateDayMax(\'fm\',\'fdd\')"></div>'
     +'<div class="fg"><label>Предоплата (₽)</label><input id="fpre" type="number" value="0"></div>'
@@ -4062,7 +4135,7 @@ function openEdit(id){
     +'<div class="fg"><label>Телефон</label><input id="ep" value="'+esc(o.phone)+'"></div>'
     +'<div class="fg"><label>Адрес</label><input id="ea" value="'+esc(o.address)+'"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="eig" value="'+esc(o.instagram)+'" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label for="emas">Мастер</label><select id="emas">'+masOpts+'</select></div>'
+    +'<div class="fg"><label for="emas">Мастер</label><select id="emas" onchange="refreshClothingStock()">'+masOpts+'</select></div>'
     +'<div class="fg"><label for="est">Статус</label><select id="est" onchange="updateWeekMasterOptions(\'emas\',this.value)">'+stOpts+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц</label><input id="em" type="month" style="width:100%" value="'+(o.month||'')+'" oninput="updateDayMax(\'em\',\'edd\')"></div>'
     +'<div class="fg"><label>Оплачено клиентом (₽)</label><input id="epre" readonly type="number" value="'+(o.prepaid||0)+'"></div>'
@@ -4081,7 +4154,7 @@ function openEdit(id){
     +'</div>'
     +'</div>';
   document.body.appendChild(el);
-  renumberItems('edit-items-container');
+  renumberItems('edit-items-container');refreshClothingStock(el);
   el.addEventListener('click',function(e){if(e.target===el)closeModal();});
 }
 
