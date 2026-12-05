@@ -350,6 +350,41 @@ try{
  await clothing.getByRole('button',{name:'Сохранить',exact:true}).click();
  await fabricOrder.getByText('Без сборки',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>orders[0].items[0].clothes),'Комбинезон Н7 / Воротничок Н7\nПримечание: Без сборки');
+ await page.evaluate(()=>openEdit('fabric-1'));
+ const editClothes=page.locator('#edit-items-container');
+ await page.locator('#emas').selectOption('Даша');
+ assert.equal(await editClothes.locator('[data-fabric-picker]').count(),0);
+ assert.equal(await editClothes.getByLabel('Одежда',{exact:true}).inputValue(),'Комбинезон Н7 / Воротничок Н7\nПримечание: Без сборки');
+ await page.locator('#emas').selectOption('Света');
+ assert.equal(await editClothes.locator('[data-fabric-picker="collar"]').inputValue(),'Н7');
+ assert.equal(await editClothes.getByLabel('Примечание к одежде').inputValue(),'Без сборки');
+ await page.evaluate(()=>{closeModal();renderTab('add');});
+ const addClothes=page.locator('#items-container');
+ await addClothes.getByLabel('Одежда',{exact:true}).fill('Платье по фото');
+ await page.locator('#fmas').selectOption('Света');
+ assert.equal(await addClothes.getByLabel('Примечание к одежде').inputValue(),'Платье по фото');
+ await page.locator('#fmas').selectOption('Даша');
+ assert.equal(await addClothes.getByLabel('Одежда',{exact:true}).inputValue(),'Платье по фото');
+ await page.evaluate(()=>{
+  orders[0].master='Даша';
+  renderTab('list');
+ });
+ assert.equal(await fabricOrder.locator('[data-clothing-stock]').count(),0);
+ await fabricOrder.getByRole('button',{name:'Изменить одежду'}).click();
+ const plainClothing=clothing.getByLabel('Одежда',{exact:true});
+ await plainClothing.fill('Комбинезон №7');
+ await clothing.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await fabricOrder.locator('.order-clothes-value').filter({hasText:'Комбинезон №7'}).waitFor();
+ assert.equal(await page.evaluate(()=>orders[0].items[0].clothes),'Комбинезон №7');
+ await page.evaluate(()=>{
+  role=realRole='director';masterName='Даша';crmProfile={...crmProfile,id:'director-clothing',role,name:'Даша',masterName};
+  orders[0].master='Света';
+  renderTab('warehouse');
+ });
+ assert.deepEqual(await page.evaluate(()=>[tab,appNavItems().some(item=>item.id==='warehouse')]),['overview',false]);
+ await page.evaluate(()=>openEdit('fabric-1'));
+ assert.equal(await editClothes.getByLabel('Одежда',{exact:true}).inputValue(),'Комбинезон №7');
+ assert.equal(await page.locator('[data-clothing-stock]').count(),0);
  const parseClothes=await page.evaluate(()=>[
   ClothingFabric.read('4-комбинезончик и 11-воротничок'),
   ClothingFabric.read('Комбинезон Н6, воротничок 11 и 16 вместе'),

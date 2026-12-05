@@ -52,6 +52,7 @@ function levelSelect(attrs,current,compact=false){
 }
 async function rpc(name,payload){const r=await sbFetch(SB_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{...sbHeaders(),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok){const e=Error(d.message||'Не удалось сохранить');e.confirmed=r.status>=400&&r.status<500&&![408,429].includes(r.status);throw e;}return d;}
 function pendingStore(action,value,key=ownerKey){return new Promise((resolve,reject)=>{const req=indexedDB.open('markovtoys-warehouse',1);req.onupgradeneeded=()=>req.result.createObjectStore('pending');req.onerror=()=>reject(Error('Не удалось открыть хранилище запроса. Сохранение не отправлено'));req.onsuccess=()=>{const db=req.result,tx=db.transaction('pending',action==='get'?'readonly':'readwrite'),store=tx.objectStore('pending');const r=action==='get'?store.get(key):action==='put'?store.put(value,key):store.delete(key);let result;r.onsuccess=()=>result=r.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(Error('Не удалось сохранить подтверждение запроса на устройстве'))};};});}
+function warehousePeople(){return data.people.filter(p=>p.name!==DIRECTOR_MASTER);}
 function own(w){return data.people.find(p=>p.id===w.owner_id)?.name||'Мастер';}
 function warehouse(){return data.warehouses.find(w=>w.id===selected)||data.warehouses[0];}
 function rows(w){return data.assignments.filter(a=>a.warehouse_id===w?.id&&a.active).map(a=>({a,m:data.materials.find(m=>m.id===a.material_id),b:data.balances.find(b=>b.warehouse_id===w.id&&b.material_id===a.material_id)})).filter(r=>r.m?.active);}
@@ -176,7 +177,7 @@ function overview(){
  <select id="wh-overview-warehouse" aria-label="Мастер в таблице">${option('','Все мастера',overviewWarehouse)}${matrix.warehouses.map(w=>option(w.id,w.name,overviewWarehouse)).join('')}</select>
  <label class="wh-check"><input id="wh-purchases-only" type="checkbox" ${onlyPurchases?'checked':''}> К закупке · ${count}</label></div>
  <div id="wh-overview-list">${overviewRows(matrix)}</div>
- <div class="wh-overview-actions">${button('Назначить материалы','assign')}</div><details class="wh-overview-people"><summary>Склады мастеров</summary><div class="wh-list">${data.people.map(p=>{
+ <div class="wh-overview-actions">${button('Назначить материалы','assign')}</div><details class="wh-overview-people"><summary>Склады мастеров</summary><div class="wh-list">${warehousePeople().map(p=>{
    const w=data.warehouses.find(w=>w.owner_id===p.id);
    return `<article class="wh-person-row"><div><b>${escape(p.name)}</b><p>${w?escape(summary(w)):'Материалы ещё не назначены'}</p></div>${w?button('Открыть остатки','select',`data-id="${w.id}"`):button('Назначить материалы','assign',`data-person="${p.id}"`)}</article>`;
  }).join('')}</div></details>`;
@@ -364,7 +365,7 @@ async function compressMaterialPhoto(file){
 }
 function materialForm(id){const m=data.materials.find(m=>m.id===id)||{active:true,unit:'м'};dialog(id?'Изменить материал':'Новый материал',`<div class="wh-material-form"><label class="wh-wide">Название<input name="name" required maxlength="160" value="${escape(m.name||'')}"></label><label>Категория<select name="category_id">${data.categories.map(c=>option(c.id,c.name,m.category_id)).join('')}</select></label><label>Артикул<input name="sku" value="${escape(m.sku||'')}"></label><label>Единица<select name="unit">${units.map(u=>option(u,u,m.unit)).join('')}</select></label><label class="wh-wide">Описание и ссылки закупки<textarea placeholder="Вставьте ссылки на магазины, по одной на строку" name="description" maxlength="2000">${escape(m.description||'')}</textarea></label><label class="wh-wide">Фото (JPEG, PNG, WebP до 25 МБ)<input type="file" name="photo_file" accept="image/jpeg,image/png,image/webp"><small class="muted">CRM автоматически уменьшит фото перед загрузкой.</small></label><label class="wh-check wh-wide"><input name="active" type="checkbox" ${m.active?'checked':''}> Используется</label></div>`,async f=>{let photo=m.photo||'';const file=f.get('photo_file');if(file?.size){const image=await compressMaterialPhoto(file);photo=crypto.randomUUID()+'.'+materialPhotoFormats[image.type];const r=await sbFetch(SB_URL+'/storage/v1/object/crm-materials/'+photo,{method:'POST',headers:{...sbHeaders(),'Content-Type':image.type},body:image});if(!r.ok)throw Error('Фото не загрузилось');}await command({op:'material',id:m.id||null,version:m.version,name:f.get('name'),category_id:f.get('category_id'),sku:f.get('sku'),unit:f.get('unit'),description:f.get('description'),active:f.has('active'),photo});});}
 function assignForm(person){
- const people=data.people;
+ const people=warehousePeople();
  const categories=orderedCategories();
  const materials=data.materials.filter(m=>m.active).sort(compareMaterials);
  const assignments=new Map();

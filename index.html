@@ -2093,7 +2093,7 @@ function appNavItems(){
       ...(role==='manager'?[{id:'payments',label:'Выплаты'},{id:'bank',label:'Банк'},{id:'stats',label:'Финансы'},{id:'analytics',label:'Аналитика'}]:[]),
       ...(role==='director'?[{id:'payments',label:'Выплаты'},{id:'bank',label:'Банк'},{id:'stats',label:'Финансы'},{id:'analytics',label:'Аналитика'}]:[]),
       {id:'sdek',label:'СДЭК'},
-      {id:'warehouse',label:'Склад'},{id:'todos',label:'Задачи'},
+      ...(role==='manager'?[{id:'warehouse',label:'Склад'}]:[]),{id:'todos',label:'Задачи'},
       {id:'fabrics',label:'Палитра тканей'},
       ...(role==='manager'&&!isPreviewMode?[{id:'daily-letters',label:'Ежедневные послания'}]:[]),
     ];
@@ -2246,6 +2246,7 @@ function updateSearch(val){
 }
 
 function renderTab(t){
+  if(t==='warehouse'&&role==='director')t='overview';
   if(t==='daily-letters'&&(role!=='manager'||isPreviewMode))t='overview';
   if(t==='overview'&&!canSeeOverview()&&role!=='master')t='list';
   // Страховка: раздел «Банк» закрыт для мастера (в т.ч. в режиме просмотра от лица Светы)
@@ -2263,7 +2264,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=fabric-availability').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=clothing-entry').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2295,7 +2296,7 @@ function renderTab(t){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
       const badge=document.getElementById('overview-stock-count');
-      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=fabric-availability').then(function(){
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=clothing-entry').then(function(){
         CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';});
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
@@ -2587,8 +2588,9 @@ function refreshClothingStock(scope=document){
   var fields=Array.from(scope.querySelectorAll('[data-clothing-stock]'));
   function value(node){
     var picker=node.parentElement.querySelector('[data-fabric-picker]');
-    return picker?{code:picker.value,master:node.closest('#quick-clothes-modal')?node.dataset.master:(v('emas')||v('fmas')||node.dataset.master)}
-      :{code:node.dataset.fabric,master:node.dataset.master};
+    if(!picker)return {code:node.dataset.fabric,master:node.dataset.master};
+    var master=node.closest('#edit-items-container')?v('emas'):node.closest('#items-container')?v('fmas'):node.dataset.master;
+    return {code:picker.value,master:master};
   }
   var profile=crmProfile?.id||crmProfile?.user_id;
   if(!profile||!fields.some(function(node){var item=value(node);return item.code&&item.master;})){
@@ -2623,7 +2625,17 @@ function refreshClothingStock(scope=document){
 }
 document.addEventListener('crm-stock-saved',function(){clothingStockCache=null;refreshClothingStock();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){clothingStockCache=null;refreshClothingStock();}});
+function useStructuredClothing(master){
+  return role!=='director'&&master!==DIRECTOR_MASTER;
+}
 function clothingFields(text,master){
+  if(!useStructuredClothing(master)){
+    var attrs=' class="it-clothes" aria-label="Одежда" placeholder="Размер, цвет, тип..."';
+    var field=/[\r\n]/.test(text||'')
+      ?'<textarea rows="2"'+attrs+'>'+uiText(text)+'</textarea>'
+      :'<input type="text"'+attrs+' value="'+uiText(text||'')+'">';
+    return '<label class="fg span2" data-clothing-mode="plain"><span>Одежда</span>'+field+'</label>';
+  }
   var clothes=ClothingFabric.read(text);
   function picker(name,label){
     return '<label class="fg"><span>'+label+'</span><select data-fabric-picker="'+name+'" onchange="refreshClothingStock(this.closest(\'.clothing-fields\'))">'
@@ -2631,12 +2643,25 @@ function clothingFields(text,master){
         return '<option value="'+code+'"'+(clothes[name]===code?' selected':'')+'>'+code+'</option>';
       }).join('')+'</select>'+clothingAvailability('',master)+'</label>';
   }
-  return '<div class="clothing-fields">'+picker('coverall','Комбинезон')+picker('collar','Воротничок')
+  return '<div class="clothing-fields" data-clothing-mode="structured">'+picker('coverall','Комбинезон')+picker('collar','Воротничок')
     +'<label class="fg clothing-note"><span>Примечание к одежде</span><textarea rows="2" class="it-clothes" placeholder="Например: без сборки">'+uiText(clothes.note)+'</textarea></label></div>';
 }
 function readClothingFields(root){
-  return ClothingFabric.write(root.querySelector('[data-fabric-picker="coverall"]').value,
-    root.querySelector('[data-fabric-picker="collar"]').value,root.querySelector('.it-clothes').value);
+  var text=root.querySelector('.it-clothes').value;
+  var coverall=root.querySelector('[data-fabric-picker="coverall"]');
+  if(!coverall)return text.trim();
+  return ClothingFabric.write(coverall.value,root.querySelector('[data-fabric-picker="collar"]').value,text);
+}
+function updateOrderClothingMode(containerId,master){
+  var container=document.getElementById(containerId);
+  var mode=useStructuredClothing(master)?'structured':'plain';
+  container.querySelectorAll('[data-clothing-mode]').forEach(function(fields){
+    if(fields.dataset.clothingMode===mode)return;
+    var hasFabric=Array.from(fields.querySelectorAll('[data-fabric-picker]')).some(function(select){return select.value;});
+    var text=hasFabric?readClothingFields(fields):fields.querySelector('.it-clothes').value;
+    fields.outerHTML=clothingFields(text,master);
+  });
+  refreshClothingStock(container);
 }
 function orderPassportItems(o,showOrderComment,canEditClothes){
   var items=getItems(o),html='<div class="order-passport" aria-label="Состав заказа">';
@@ -2646,7 +2671,7 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.weightG)meta.push(it.weightG+' г');
     if(it.heightCm)meta.push(it.heightCm+' см');
     if(it.gender)meta.push(({boy:'Мальчик',girl:'Девочка'}[it.gender]||it.gender));
-    var clothing=ClothingFabric.read(it.clothes),rows=[];
+    var clothing=useStructuredClothing(o.master)?ClothingFabric.read(it.clothes):{note:it.clothes},rows=[];
     if(clothing.coverall||clothing.collar){
       rows.push(['Комбинезон',clothing.coverall,true],['Воротничок',clothing.collar,true]);
     }
@@ -3005,7 +3030,7 @@ function openQuickClothesEdit(id,index){
   document.body.appendChild(el);
   el.addEventListener('click',function(e){if(e.target===el)closeModal();});
   refreshClothingStock(el);
-  el.querySelector('select').focus();
+  el.querySelector('select,input,textarea')?.focus();
 }
 async function saveQuickClothes(id,index,button){
   if(!canManageOrders()){toast('Изменять данные заказа может только руководство');return;}
@@ -3886,7 +3911,7 @@ async function parseOrderWithAI(){
         price:it.price||'',embCount:it.embCount||0,embText:it.embText||'',
         bandOn:!!it.bandOn||!!it.bandColor,bandColor:it.bandColor||'',capOn:!!it.capOn||!!it.capColor,capColor:it.capColor||'',
         clothes:it.clothes||'',gender:it.gender||'',comment:it.comment||''
-      });}).join('');
+      },v('fmas'));}).join('');
       renumberItems('items-container');refreshClothingStock();
       previewMasterPay();
     }
@@ -3907,7 +3932,7 @@ function toyTypeOptions(sel){
     +['Мишка','Мышка','Зайка','Котик'].map(function(t){return'<option'+(sel===t?' selected':'')+'>'+t+'</option>';}).join('');
 }
 function esc(s){return uiText(s);}
-function itemBlockHtml(d){
+function itemBlockHtml(d,master){
   d=d||{};
   var embOn=(parseInt(d.embCount)||0)>0;
   return '<div class="item-block" style="border-radius:12px;padding:12px;margin-bottom:10px;background:var(--bg)">'
@@ -3922,7 +3947,7 @@ function itemBlockHtml(d){
     +'<div class="fg"><label>Рост (см)</label><input class="it-hcm" type="number" placeholder="56" value="'+(d.heightCm||'')+'"></div>'
     +'<div class="fg"><label>Цена (₽)</label><input class="it-price" type="number" placeholder="14000" value="'+(d.price||'')+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Пол малыша</label><select class="it-gender"><option value="">Не указан</option><option value="boy"'+(d.gender==='boy'?' selected':'')+'>Мальчик</option><option value="girl"'+(d.gender==='girl'?' selected':'')+'>Девочка</option></select></div>'
-    +clothingFields(d.clothes)
+    +clothingFields(d.clothes,master)
     +'</div>'
     +'<label class="checkbox-row"><input type="checkbox" class="it-emb"'+(embOn?' checked':'')+' onchange="toggleItemEmb(this)"> Вышивка (+400₽ мастеру за каждую)</label>'
     +'<div class="it-emb-row" style="display:'+(embOn?'block':'none')+';padding:4px 0 4px 24px">'
@@ -3956,7 +3981,7 @@ function toggleItemAccessory(cb,kind){
 function addItemBlock(containerId){
   var c=document.getElementById(containerId||'items-container');
   if(!c)return;
-  c.insertAdjacentHTML('beforeend',itemBlockHtml({}));
+  c.insertAdjacentHTML('beforeend',itemBlockHtml({},v(c.id==='edit-items-container'?'emas':'fmas')));
   renumberItems(c.id);previewMasterPay();
 }
 function removeItemBlock(btn){
@@ -4023,7 +4048,7 @@ function tplAdd(){
     +'<div class="fg"><label>Телефон</label><input id="fp" type="tel" placeholder="+7 900 000-00-00"></div>'
     +'<div class="fg"><label>Город и адрес</label><input id="fa" placeholder="Москва, ул. Ленина 1"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="fig" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay();refreshClothingStock()">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay();updateOrderClothingMode(\'items-container\',this.value)">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label for="fst">Статус</label><select id="fst" onchange="updateWeekMasterOptions(\'fmas\',this.value)">'+orderStatusOptions(null).map(function(k){return'<option value="'+k+'">'+STATUSES[k].label+'</option>';}).join('')+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц производства</label><input id="fm" type="month" style="width:100%" value="'+dm+'" oninput="updateDayMax(\'fm\',\'fdd\')"></div>'
     +'<div class="fg"><label>Предоплата (₽)</label><input id="fpre" type="number" value="0"></div>'
@@ -4031,7 +4056,7 @@ function tplAdd(){
     +'</div>'
     // Игрушки
     +'<div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0;margin:14px 0 8px">Игрушки в заказе</div>'
-    +'<div id="items-container">'+itemBlockHtml({})+'</div>'
+    +'<div id="items-container">'+itemBlockHtml({},assignableMasters()[0])+'</div>'
     +'<button type="button" class="btn btn-secondary btn-full" style="margin-bottom:14px" onclick="addItemBlock(\'items-container\')">+ Добавить игрушку</button>'
     // Флаги заказа
     +'<label class="checkbox-row"><input type="checkbox" id="fur" onchange="previewMasterPay()"> Срочный заказ<span style="font-size:11px;color:var(--text3)"> · +'+Math.round(URGENT_PCT*100)+'% к ЗП мастера</span></label>'
@@ -4126,7 +4151,7 @@ function openEdit(id){
   var weekLabels=o.status==='nextweek'?nextWeekAssignmentLabels():null;
   let masOpts=masOptsList.map(function(m){return'<option value="'+uiText(m)+'"'+(o.master===m?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('');
   let stOpts=orderStatusOptions(o.status).filter(function(k){return k!=='archived'||o.status==='archived';}).map(function(k){return'<option value="'+k+'"'+(o.status===k?' selected':'')+'>'+STATUSES[k].label+'</option>';}).join('');
-  var itemsHtml=getItems(o).map(itemBlockHtml).join('');
+  var itemsHtml=getItems(o).map(function(it){return itemBlockHtml(it,o.master);}).join('');
   el.innerHTML='<div class="modal">'
     +'<div class="modal-title">Редактировать '+o.num+'</div>'
     +'<div class="form-grid">'
@@ -4135,7 +4160,7 @@ function openEdit(id){
     +'<div class="fg"><label>Телефон</label><input id="ep" value="'+esc(o.phone)+'"></div>'
     +'<div class="fg"><label>Адрес</label><input id="ea" value="'+esc(o.address)+'"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="eig" value="'+esc(o.instagram)+'" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label for="emas">Мастер</label><select id="emas" onchange="refreshClothingStock()">'+masOpts+'</select></div>'
+    +'<div class="fg"><label for="emas">Мастер</label><select id="emas" onchange="updateOrderClothingMode(\'edit-items-container\',this.value)">'+masOpts+'</select></div>'
     +'<div class="fg"><label for="est">Статус</label><select id="est" onchange="updateWeekMasterOptions(\'emas\',this.value)">'+stOpts+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц</label><input id="em" type="month" style="width:100%" value="'+(o.month||'')+'" oninput="updateDayMax(\'em\',\'edd\')"></div>'
     +'<div class="fg"><label>Оплачено клиентом (₽)</label><input id="epre" readonly type="number" value="'+(o.prepaid||0)+'"></div>'
