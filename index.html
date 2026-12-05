@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=light-paper">
 <meta name="apple-mobile-web-app-title" content="Марковка">
 <meta name="theme-color" content="#FBF8F1">
-<script src="clothing-fabric.js?v=1"></script>
+<script src="clothing-fabric.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <!-- Supabase Realtime: чужие правки приходят сразу, без ожидания опроса. Если библиотека
      не загрузилась, приложение работает как раньше — через периодический опрос. -->
@@ -94,12 +94,8 @@ body{font-family:'Golos Text',-apple-system,BlinkMacSystemFont,sans-serif;backgr
 .main{padding:14px;flex:1;max-width:600px;width:100%;margin:0 auto}
 .card{background:var(--card);border-radius:var(--r2);box-shadow:var(--sh);overflow:hidden}
 .order-quick-edit{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;padding:10px 16px 8px!important}
-.order-quick-edit label{min-width:0;font-size:11px;color:var(--text3);display:flex;flex-direction:column;align-items:stretch!important;gap:4px!important}
-.order-quick-edit select{width:100%;min-width:0;max-width:none!important;padding:8px 9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text1);font:600 13px 'Golos Text',-apple-system,BlinkMacSystemFont,sans-serif}
-.order-quick-status{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:var(--text3)}
-.order-quick-status-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:10px;background:var(--bg);cursor:pointer;color:var(--text1)}
-.order-quick-status-trigger .badge{font-size:11px}
-.order-quick-status-trigger .edit-mark{font-size:13px;color:var(--text3);flex:0 0 auto}
+.order-quick-edit label,.order-quick-status{min-width:0;font-size:11px;color:var(--text3);display:flex;flex-direction:column;gap:4px}
+.order-quick-edit select,.order-quick-status-trigger{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;line-height:normal}
 .quick-status-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .quick-status-options .btn{min-height:44px;white-space:normal}
 .card+.card{margin-top:10px}
@@ -613,9 +609,17 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .order-passport-title span{font-size:11px;color:var(--text3);text-align:right}
 .order-passport-grid{display:grid;grid-template-columns:86px minmax(0,1fr);font-size:12px;min-width:0}
 .order-passport-grid>*{padding:5px 0;border-top:1px solid var(--border);min-width:0}
-.order-passport-grid span{color:var(--text3)}
+.order-passport-grid>span{display:flex;align-items:center;color:var(--text3)}
 .order-passport-grid b{font-weight:500;color:var(--text1);overflow-wrap:anywhere}
 .order-passport-grid b.is-empty{color:var(--text3)}
+.order-fabric-value{display:flex;align-items:center}
+.order-fabric-code{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.order-fabric-details{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;min-width:0}
+.order-fabric-stock{font-size:11px;font-weight:400;color:var(--text3)}
+.clothing-stock-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#868680}
+.clothing-stock-dot[data-tone="red"]{background:var(--red-ink)}
+.clothing-stock-dot[data-tone="yellow"]{background:#bb8516}
+.clothing-stock-dot[data-tone="green"]{background:var(--green-ink)}
 .order-clothes-value{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .order-clothes-edit{flex:0 0 auto;border:0;border-radius:7px;background:var(--bg2);color:var(--accent);font:inherit;font-size:12px;font-weight:700;line-height:1;min-width:30px;min-height:28px;padding:5px 8px;cursor:pointer}
 .order-passport-note{font-size:11px;color:var(--orange-ink);padding:5px 0;overflow-wrap:anywhere}
@@ -634,9 +638,9 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
 .overview-personal{padding:10px 14px;margin-bottom:12px}.overview-personal-head h2{font-size:15px}.overview-personal-item{padding:7px 0;gap:8px}.overview-personal-item>span{flex:1;min-width:0}
 body .production-panel{padding:14px;margin:12px 0}body .production-panel h2{font-size:17px}body .production-metrics{gap:14px;margin:10px 0}body .production-metrics b{display:inline;font-size:16px;margin-right:5px}body .production-person{padding:0}body .production-person>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px;padding:10px 0;font-size:13px}body .production-person>summary span{margin-left:auto;color:var(--text2)}body .production-person>summary:after{content:'›';color:var(--text3)}body .production-person[open]>summary:after{content:'⌄'}body .production-person>summary::-webkit-details-marker{display:none}body .production-person>.production-cells{margin-bottom:12px}
-select:not([multiple]),#warehouse-root select,.wh-dialog select{appearance:none;-webkit-appearance:none;min-height:40px;max-width:100%;border:1px solid var(--border);border-radius:12px;background-color:var(--bg2);color:var(--text2);font-family:inherit;font-size:14px;font-weight:500;padding:9px 34px 9px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2367756d' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;cursor:pointer}
-select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(pointer:coarse){select:not([multiple]),#warehouse-root select,.wh-dialog select{font-size:16px;min-height:44px}}
+select:not([multiple]),#warehouse-root select,.wh-dialog select,.order-quick-status-trigger{appearance:none;-webkit-appearance:none;min-height:40px;max-width:100%;border:1px solid var(--border);border-radius:12px;background-color:var(--bg2);color:var(--text2);font-family:inherit;font-size:14px;font-weight:500;padding:9px 34px 9px 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2367756d' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;cursor:pointer}
+select:focus-visible,.order-quick-status-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(pointer:coarse){select:not([multiple]),#warehouse-root select,.wh-dialog select,.order-quick-status-trigger{font-size:16px;min-height:44px}}
 </style>
 </head>
 <body>
@@ -2580,7 +2584,8 @@ function toggleCard(id){
   if(isOpen)expandedCards.delete(id);else expandedCards.add(id);
 }
 
-function clothingAvailability(code,master){
+function clothingAvailability(code,master,dot){
+  if(dot)return '<span class="clothing-stock-dot" role="img" aria-label="Остаток не проверен" title="Остаток не проверен" data-clothing-stock data-fabric="'+uiText(code)+'" data-master="'+uiText(master||'')+'"></span>';
   return '<small class="clothing-stock" data-clothing-stock data-fabric="'+uiText(code)+'" data-master="'+uiText(master||'')+'"></small>';
 }
 var clothingStockCache=null;
@@ -2594,7 +2599,7 @@ function refreshClothingStock(scope=document){
   }
   var profile=crmProfile?.id||crmProfile?.user_id;
   if(!profile||!fields.some(function(node){var item=value(node);return item.code&&item.master;})){
-    fields.forEach(function(node){node.textContent='';node.className='clothing-stock';});
+    fields.forEach(function(node){paintClothingAvailability(node);});
     return;
   }
   if(!clothingStockCache||clothingStockCache.profile!==profile||Date.now()-clothingStockCache.created>30000){
@@ -2617,14 +2622,27 @@ function refreshClothingStock(scope=document){
       if(!node.isConnected)return;
       var item=value(node);
       var stock=item.code&&item.master?lookup(item.code,item.master):null;
-      node.textContent=stock?.label||'';
-      node.className='clothing-stock'+(stock?.tone?' clothing-stock-'+stock.tone:'');
-      node.title=stock?.name||'';
+      paintClothingAvailability(node,stock);
     });
   });
 }
 document.addEventListener('crm-stock-saved',function(){clothingStockCache=null;refreshClothingStock();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){clothingStockCache=null;refreshClothingStock();}});
+function paintClothingAvailability(node,stock){
+  if(node.classList.contains('clothing-stock-dot')){
+    var label=stock?.label||'Остаток не проверен';
+    node.dataset.tone=stock?.tone||'';
+    node.setAttribute('aria-label',label);
+    node.title=label;
+    node.closest('.order-fabric-details').querySelector('.order-fabric-stock').textContent=stock?.quantity!=null
+      ?[stock.quantity.toLocaleString('ru-RU'),stock.unit].filter(Boolean).join(' ')
+      :label==='Остаток не проверен'?'Не проверен':label;
+    return;
+  }
+  node.textContent=stock?.label||'';
+  node.className='clothing-stock'+(stock?.tone?' clothing-stock-'+stock.tone:'');
+  node.title=stock?.name||'';
+}
 function useStructuredClothing(master){
   return role!=='director'&&master!==DIRECTOR_MASTER;
 }
@@ -2681,8 +2699,11 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.capOn)rows.push(['Колпачок',it.capColor||'цвет не указан']);
     html+='<section class="order-passport-item"><div class="order-passport-title"><strong>'+uiText(it.toyType||'Игрушка')+'</strong><span>'+uiText(meta.join(' · '))+'</span></div><div class="order-passport-grid">';
     rows.forEach(function(row,rowIndex){
-      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(rowIndex===0&&canEditClothes?' order-clothes-value':'')+'">'+uiText(row[1]||'—');
-      if(row[2]&&row[1])html+=clothingAvailability(row[1],o.master);
+      var hasFabric=row[2]&&row[1];
+      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(row[2]?' order-fabric-value':'')+(rowIndex===0&&canEditClothes?' order-clothes-value':'')+'">';
+      var display=uiText(row[1]||'—');
+      html+=hasFabric?'<span class="order-fabric-details"><span class="order-fabric-code">'
+        +clothingAvailability(row[1],o.master,true)+display+'</span><span class="order-fabric-stock">Не проверен</span></span>':display;
       if(rowIndex===0&&canEditClothes)html+='<button type="button" class="order-clothes-edit" aria-label="Изменить одежду" title="Изменить одежду" data-oid="'+uiText(o.id)+'" data-index="'+items.indexOf(it)+'" onclick="event.stopPropagation();openQuickClothesEdit(this.dataset.oid,Number(this.dataset.index))">✎</button>';
       html+='</b>';
     });
@@ -2709,7 +2730,7 @@ function orderCard(o,workload){
 
   // Badges
   var closed=isClosed(o);
-  var badges='<span class="badge '+st.cls+'">'+st.label+'</span>';
+  var badges=canEdit?'':'<span class="badge '+st.cls+'">'+st.label+'</span>';
   if(closed)badges+=' <span class="badge" style="background:var(--green-bg);color:var(--green-ink)">Закрыт</span>';
   if(o.urgent)badges+=' <span class="badge b-urgent">Срочно</span>';
   if(!canFinance){
@@ -2748,13 +2769,13 @@ function orderCard(o,workload){
     var weekLabels=o.status==='nextweek'?(workload||nextWeekAssignmentLabels()):null;
     html+='<div class="order-quick-edit" aria-label="Быстрое изменение заказа">'
       +'<label>Мастер<select data-oid="'+uiText(o.id)+'" onchange="quickSetMaster(this.dataset.oid,this.value)"><option value="" disabled'+(!o.master?' selected':'')+'>Не назначен</option>'+quickMasters.map(function(m){return '<option value="'+uiText(m)+'"'+(m===o.master?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('')+'</select></label>'
-      +'<div class="order-quick-status"><span>Статус</span><button type="button" class="order-quick-status-trigger" data-oid="'+uiText(o.id)+'" onclick="openQuickStatusEdit(this.dataset.oid)" aria-label="Изменить статус заказа '+uiText(o.num)+'"><span class="badge '+(STATUSES[o.status]||STATUSES.new).cls+'">'+uiText((STATUSES[o.status]||STATUSES.new).label)+'</span><span class="edit-mark" aria-hidden="true">✎</span></button></div>'
+      +'<div class="order-quick-status"><span>Статус</span><button type="button" class="order-quick-status-trigger" data-oid="'+uiText(o.id)+'" onclick="openQuickStatusEdit(this.dataset.oid)" aria-label="Изменить статус заказа '+uiText(o.num)+' · '+uiText(st.label)+'" title="'+uiText(st.label)+'">'+uiText(st.label)+'</button></div>'
       +'</div>';
   }
 
   html+='<div class="order-card-body'+(canFinance?' has-finance':'')+'"><div class="order-card-content">';
   // Бейджи
-  html+='<div class="order-badges" data-toggle-id="'+o.id+'" onclick="toggleCard(this.dataset.toggleId)" style="cursor:pointer;display:flex;flex-wrap:wrap;gap:4px">'+badges+'</div>';
+  if(badges)html+='<div class="order-badges" data-toggle-id="'+o.id+'" onclick="toggleCard(this.dataset.toggleId)" style="cursor:pointer;display:flex;flex-wrap:wrap;gap:4px">'+badges+'</div>';
   html+=orderPassportItems(o,canFinance,canEdit);
 
   var quickActions='';

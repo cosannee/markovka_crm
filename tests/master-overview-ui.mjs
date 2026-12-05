@@ -332,7 +332,7 @@ try{
   role=realRole='manager';crmProfile={...crmProfile,id:'clothing-manager',role};fStatus='all';showArchive=false;search='';
   window.clothingStockFixture={
    categories:[{id:'clothes',name:'Ткани одежда'}],people:[{id:'p',name:'Света'}],warehouses:[{id:'w',owner_id:'p'}],
-   materials:[{id:'m7',category_id:'clothes',sku:'Н7',name:'Жёлтый муслин',active:true},{id:'m5',category_id:'clothes',sku:'Н5-ХЛОПОК',name:'Н5 · Хлопок',active:true}],
+   materials:[{id:'m7',category_id:'clothes',sku:'Н7',name:'Жёлтый муслин',active:true},{id:'m5',category_id:'clothes',sku:'Н5-ХЛОПОК',name:'Н5 · Хлопок',unit:'м',active:true}],
    assignments:[{warehouse_id:'w',material_id:'m7',active:true},{warehouse_id:'w',material_id:'m5',active:true}],
    balances:[{warehouse_id:'w',material_id:'m7',stock_level:'very_low'},{warehouse_id:'w',material_id:'m5',quantity:0}]
   };
@@ -340,8 +340,31 @@ try{
   renderTab('list');
  });
  const fabricOrder=page.locator('#c-fabric-1');
- await fabricOrder.locator('.clothing-stock-red').getByText('Очень мало',{exact:true}).waitFor();
- await fabricOrder.getByText('Нет в наличии',{exact:true}).waitFor();
+ await fabricOrder.locator('.clothing-stock-dot[data-tone=yellow][aria-label="Очень мало"]').waitFor();
+ await fabricOrder.locator('.clothing-stock-dot[data-tone=red][aria-label="Нет в наличии"]').waitFor();
+ assert.deepEqual(await fabricOrder.locator('.order-fabric-code').allTextContents(),['Н7','Н5']);
+ assert.deepEqual(await fabricOrder.locator('.order-fabric-stock').allTextContents(),['Очень мало','0 м']);
+ await page.evaluate(()=>{
+  window.clothingStockFixture.balances=[{warehouse_id:'w',material_id:'m7',stock_level:'normal'}];
+  document.dispatchEvent(new Event('crm-stock-saved'));
+ });
+ await fabricOrder.locator('.clothing-stock-dot[data-tone=green]').waitFor();
+ assert.deepEqual(await fabricOrder.locator('.order-fabric-stock').allTextContents(),['Нормально','Не проверен']);
+ assert.equal(await fabricOrder.locator('[aria-label="Остаток не проверен"]').getAttribute('data-tone'),'');
+
+ for(const width of [375,1280]){
+  await page.setViewportSize({width,height:812});
+  const styles=await fabricOrder.locator('.order-quick-edit').evaluate(root=>
+   [...root.querySelectorAll('select,button')].map(control=>{
+    const css=getComputedStyle(control),rect=control.getBoundingClientRect();
+    return [rect.y,rect.height,css.fontSize,css.fontWeight,css.backgroundColor,css.borderRadius];
+   })
+  );
+  assert.deepEqual(styles[0],styles[1]);
+ }
+ await page.setViewportSize({width:375,height:812});
+ await fabricOrder.getByRole('button',{name:/Изменить статус заказа/}).click();
+ await page.locator('#quick-status-modal').getByRole('button',{name:'Закрыть',exact:true}).click();
  await fabricOrder.getByRole('button',{name:'Изменить одежду'}).click();
  const clothing=page.locator('#quick-clothes-modal');
  assert.equal(await clothing.getByLabel('Комбинезон',{exact:false}).inputValue(),'Н7');

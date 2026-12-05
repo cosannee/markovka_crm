@@ -19,7 +19,7 @@ const byName=new RegExp('(?<![\\p{L}\\p{N}])('+garment+')\\s*[:=–—-]?\\s*\\(
  +Array.from(paletteNames.keys()).join('|')+')(?!\\p{L})\\)?','giu');
 const canonical=/^(?:Комбинезон (Н\d+|—)) \/ (?:Воротничок (Н\d+|—))(?:\nПримечание: ([\s\S]*))?$/u;
 const stockLabels={
- none:{label:'Нет в наличии',tone:'red'},very_low:{label:'Очень мало',tone:'red'},low:{label:'Мало',tone:'yellow'},
+ none:{label:'Нет в наличии',tone:'red'},very_low:{label:'Очень мало',tone:'yellow'},low:{label:'Мало',tone:'yellow'},
  normal:{label:'Нормально',tone:'green'},high:{label:'Много',tone:'green'}
 };
 function read(value){
@@ -78,7 +78,7 @@ function index(stock){
   if(!balance)return {name:material.name,label:'Остаток не проверен'};
   const qty=balance.quantity==null?null:Number(balance.quantity);
   const level=balance.stock_level||(qty===null?'':qty===0?'none':qty<0.5?'very_low':qty<1?'low':qty<=2?'normal':'high');
-  return {name:material.name,...(stockLabels[level]||{label:'Остаток не проверен'})};
+  return {name:material.name,quantity:balance.stock_level?null:qty,unit:material.unit,...(stockLabels[level]||{label:'Остаток не проверен'})};
  };
 }
 global.ClothingFabric={codes,read,write,index};
