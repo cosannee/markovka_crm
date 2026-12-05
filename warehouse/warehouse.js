@@ -11,15 +11,23 @@ const stockLevels={
  normal:{label:'Нормально',range:'от 1 до 2 м',upper:2},
  high:{label:'Много',range:'больше 2 м',upper:Infinity}
 };
-function belowMinimum(balance,minimum){
+const printRanges={
+ none:{range:'0 шт.',upper:0},
+ very_low:{range:'1–10 шт.',upper:10},
+ low:{range:'11–20 шт.',upper:20},
+ normal:{range:'21–49 шт.',upper:49},
+ high:{range:'от 50 шт.',upper:Infinity}
+};
+function belowMinimum(balance,minimum,unit){
  if(minimum==null)return false;
  if(balance.stock_level){
+  if(unit==='шт.')return printRanges[balance.stock_level].upper<Number(minimum);
   const upper=stockLevels[balance.stock_level].upper;
   return upper<minimum||(upper===Number(minimum)&&balance.stock_level!=='normal');
  }
  return Number(balance.quantity)<Number(minimum);
 }
-const status=(balance,assignment,days,now=Date.now())=>!balance?'unknown':now-Date.parse(balance.checked_at)>days*86400000?'stale':belowMinimum(balance,assignment.minimum)?'low':'ok';
+const status=(balance,assignment,days,unit)=>!balance?'unknown':Date.now()-Date.parse(balance.checked_at)>days*86400000?'stale':belowMinimum(balance,assignment.minimum,unit)?'low':'ok';
 const fmt=n=>n==null?'Не проверено':Number(n).toLocaleString('ru-RU');
 const shortDate=s=>new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
 const date=s=>s?new Date(s).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric'}):'Ещё не было';
@@ -33,22 +41,24 @@ const button=(text,action,attrs='')=>`<button type="button" class="btn" data-act
 const option=(id,name,current)=>`<option value="${escape(id)}" ${id===current?'selected':''}>${escape(name)}</option>`;
 function usesStockLevel(material){
  const name=data.categories.find(c=>c.id===material.category_id)?.name.trim().toLowerCase();
+ if(material.unit==='шт.')return name==='полиграфия'&&data.print_stock_level_supported===true;
  if(data.stock_level_supported!==true||material.unit!=='м')return false;
  return name==='букле'?data.boucle_stock_level_supported===true:['ткани одежда','ткани для одежды'].includes(name);
 }
-function levelFromBalance(balance){
+function levelFromBalance(balance,unit){
  if(balance?.stock_level)return balance.stock_level;
  if(balance?.quantity==null||String(balance.quantity).trim()==='')return '';
  const qty=Number(balance.quantity);
+ if(unit==='шт.')return Object.keys(printRanges).find(level=>qty<=printRanges[level].upper);
  return qty===0?'none':qty<0.5?'very_low':qty<1?'low':qty<=2?'normal':'high';
 }
-function balanceText(balance,unit){
+function balanceText(balance,unit,approximate=false){
  if(balance?.stock_level)return stockLevels[balance.stock_level].label;
- if(unit==='м'&&balance?.quantity!=null&&Number(balance.quantity)===0)return stockLevels.none.label;
+ if((unit==='м'||approximate)&&balance?.quantity!=null&&Number(balance.quantity)===0)return stockLevels.none.label;
  return balance?.quantity==null?'Не проверено':fmt(balance.quantity)+(unit?' '+unit:'');
 }
-function levelSelect(attrs,current,compact=false){
- return `<select ${attrs}>${option('','Оценить остаток',current)}${Object.entries(stockLevels).map(([value,level])=>option(value,compact?level.label:level.label+' · '+level.range,current)).join('')}</select>`;
+function levelSelect(attrs,current,unit,compact=false){
+ return `<select ${attrs}>${option('','Оценить остаток',current)}${Object.entries(stockLevels).map(([value,level])=>option(value,compact?level.label:level.label+' · '+(unit==='шт.'?printRanges[value].range:level.range),current)).join('')}</select>`;
 }
 async function rpc(name,payload){const r=await sbFetch(SB_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{...sbHeaders(),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok){const e=Error(d.message||'Не удалось сохранить');e.confirmed=r.status>=400&&r.status<500&&![408,429].includes(r.status);throw e;}return d;}
 function pendingStore(action,value,key=ownerKey){return new Promise((resolve,reject)=>{const req=indexedDB.open('markovtoys-warehouse',1);req.onupgradeneeded=()=>req.result.createObjectStore('pending');req.onerror=()=>reject(Error('Не удалось открыть хранилище запроса. Сохранение не отправлено'));req.onsuccess=()=>{const db=req.result,tx=db.transaction('pending',action==='get'?'readonly':'readwrite'),store=tx.objectStore('pending');const r=action==='get'?store.get(key):action==='put'?store.put(value,key):store.delete(key);let result;r.onsuccess=()=>result=r.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(Error('Не удалось сохранить подтверждение запроса на устройстве'))};};});}
@@ -59,7 +69,7 @@ function rows(w){return data.assignments.filter(a=>a.warehouse_id===w?.id&&a.act
 function session(w){return data.sessions.find(s=>s.warehouse_id===w?.id&&!s.completed_at);}
 function last(w){return data.sessions.filter(s=>s.warehouse_id===w.id&&s.completed_at).sort((a,b)=>b.completed_at.localeCompare(a.completed_at))[0];}
 function due(w){const l=last(w);return l?Date.parse(l.completed_at)+w.interval_days*86400000:null;}
-function summary(w){const rs=rows(w),valid=rs.filter(r=>status(r.b,r.a,w.interval_days)!=='unknown'&&status(r.b,r.a,w.interval_days)!=='stale').length;return `${valid} из ${rs.length} актуальны · полная проверка: ${date(last(w)?.completed_at)}`;}
+function summary(w){const rs=rows(w),valid=rs.filter(({b,a,m})=>!['unknown','stale'].includes(status(b,a,w.interval_days,m.unit))).length;return `${valid} из ${rs.length} актуальны · полная проверка: ${date(last(w)?.completed_at)}`;}
 async function load(reconcile=false){
  if(loading)return;
  const key=ownerKey;loading=true;error='';paint();
@@ -114,13 +124,13 @@ function paint(){const h=host();if(!h)return;if(isPreviewMode){h.innerHTML='<div
 }
 function coverage(list){
  const counts=[0,0,0,0],states=['ok','low','stale','unknown'];
- for(const {a,b,w} of list)counts[states.indexOf(status(b,a,w.interval_days))]++;
+ for(const {a,b,w,m} of list)counts[states.indexOf(status(b,a,w.interval_days,m.unit))]++;
  const labels=['Проверены','Ниже минимума','Пора проверить','Нет данных'];
  return list.length?`<div class="wh-coverage"><div class="wh-meter" aria-hidden="true">${counts.map((n,i)=>n?`<span class="wh-tone-${i}" style="flex:${n}"></span>`:'').join('')}</div><div class="wh-legend">${labels.map((label,i)=>`<span><i class="wh-tone-${i}"></i>${label} <b>${counts[i]}</b></span>`).join('')}</div></div>`:'<p class="muted">Назначьте материалы мастерам, чтобы увидеть сводку остатков.</p>';
 }
-function needsPurchase(balance,assignment){
+function needsPurchase(balance,assignment,unit){
  if(!balance)return false;
- if(belowMinimum(balance,assignment.minimum))return true;
+ if(belowMinimum(balance,assignment.minimum,unit))return true;
  if(balance.stock_level)return assignment.minimum==null&&['very_low','low'].includes(balance.stock_level);
  return Number(balance.quantity)===0;
 }
@@ -137,7 +147,7 @@ function stockIndex(stock){
   if(!entry)continue;
   const key=a.warehouse_id+':'+a.material_id;
   const b=balances.get(key),p=purchases.get(key);
-  entry.byWarehouse.set(a.warehouse_id,{a,b,p,short:needsPurchase(b,a)&&(!p||!!p.received_at)});
+  entry.byWarehouse.set(a.warehouse_id,{a,b,p,short:needsPurchase(b,a,entry.m.unit)&&(!p||!!p.received_at)});
  }
  return {warehouses,entries:[...byMaterial.values()].sort((a,b)=>compareMaterials(a.m,b.m))};
 }
@@ -158,11 +168,11 @@ function overviewRows(matrix=stockIndex(data)){
      const stock=byWarehouse.get(w.id);
      if(!stock)return '<td><span aria-label="Не назначено">—</span></td>';
      const {a,b,p,short}=stock;
-     const stale=status(b,a,w.interval_days)==='stale';
+     const stale=status(b,a,w.interval_days,m.unit)==='stale';
      const label=short?'К закупке':stale?'Пора проверить':'';
      return `<td class="${short?'wh-matrix-short':stale?'wh-matrix-stale':''}"><button type="button" class="wh-stock-person" data-action="select" data-id="${w.id}" data-material="${m.id}"
-      aria-label="${escape(w.name+' '+balanceText(b,m.unit)+(label?', '+label:''))}">
-      <strong>${escape(balanceText(b,m.unit))}</strong>${label?`<small>${label}</small>`:''}</button>${purchaseLabel(p)}</td>`;
+      aria-label="${escape(w.name+' '+balanceText(b,m.unit,usesStockLevel(m))+(label?', '+label:''))}">
+      <strong>${escape(balanceText(b,m.unit,usesStockLevel(m)))}</strong>${label?`<small>${label}</small>`:''}</button>${purchaseLabel(p)}</td>`;
     }).join('');
     return `<tr class="wh-overview-row"><th scope="row">${escape(m.name)}</th>${cells}<td>${procurement(m,true)||'—'}</td></tr>`;
    }).join('')+'</tbody></table></div></details>';
@@ -215,7 +225,7 @@ function catalog(){
  </div><div id="wh-catalog-list">${catalogRows()}</div>`;
 }
 function orderedCategories(){
- const preferred=['Ткани одежда','Ткани','Букле','Наполнители','Фурнитура','Упаковка','Прочее'];
+ const preferred=['Ткани одежда','Ткани','Букле','Наполнители','Фурнитура','Упаковка','Полиграфия','Прочее'];
  const rank=name=>{const n=preferred.indexOf(name);return n<0?preferred.length:n;};
  return [...data.categories].sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'ru'));
 }
@@ -275,16 +285,17 @@ function master(asMaster=false){
  let h=admin?`<div class="wh-toolbar wh-master-tools"><select aria-label="Склад мастера" id="wh-person">${data.warehouses.map(x=>option(x.id,own(x),w?.id)).join('')}</select>${w?button('Как видит мастер','preview-master'):''}<details class="wh-tools"><summary>Настройки</summary><div>${button('Назначения и нормы','assign',`data-person="${w?.owner_id||''}"`)}${w?button('Периодичность','settings'):''}</div></details></div>`:'<h2 class="wh-section-title">Мой склад</h2>';
  h+='<details class="wh-guide"><summary>Как работать со складом</summary><ol>'
   +'<li>Откройте категорию и нажмите на остаток нужного материала.</li>'
-  +'<li>Введите фактическое количество в указанной единице. Для тканей одежды и букле выберите оценку. Если материала нет, укажите 0 или выберите «Нет в наличии» для ткани.</li>'
+  +'<li>Введите фактическое количество в указанной единице. Для тканей одежды, букле и полиграфии выберите оценку. Если материала нет, укажите 0 или выберите «Нет в наличии».</li>'
   +'<li>Нажмите «Сохранить». Дождитесь подтверждения. Если количество прежнее, сохраните его как есть, чтобы обновить дату сверки.</li>'
   +'<li>Раз в две недели сверяйте все позиции. Можно сохранять по одной. Когда заказанный материал поступит, внесите фактический остаток.</li></ol></details>';
  const stock=rows(w);
  if(!stock.length)return h+'<p class="wh-empty">Материалы появятся здесь после назначения.</p>';
  const ss=session(w),checked=new Set(data.lines.filter(l=>l.session_id===ss?.id).map(l=>l.material_id));
  h+=`<div class="wh-count-summary"><b>${escape(own(w))}</b><span>${ss?`Сверено ${checked.size} из ${ss.required_ids.length}`:escape(summary(w))}</span></div>`;
- if(stock.some(({m})=>usesStockLevel(m))){
-  h+=`<details class="wh-level-legend"><summary>Как оценить остаток ткани</summary>
-   <dl>${Object.values(stockLevels).map(({label,range})=>`<div><dt>${label}</dt><dd>${range}</dd></div>`).join('')}</dl>
+ for(const [unit,title,ranges] of [['м','Как оценить остаток ткани',stockLevels],['шт.','Как оценить остаток полиграфии',printRanges]]){
+  if(!stock.some(({m})=>m.unit===unit&&usesStockLevel(m)))continue;
+  h+=`<details class="wh-level-legend"><summary>${title}</summary>
+   <dl>${Object.entries(stockLevels).map(([level,{label}])=>`<div><dt>${label}</dt><dd>${ranges[level].range}</dd></div>`).join('')}</dl>
   </details>`;
  }
  for(const c of orderedCategories()){
@@ -292,14 +303,14 @@ function master(asMaster=false){
   if(!group.length)continue;
   h+=groupStart(c,group.length,w.id)+'<div class="wh-list">';
   for(const {a,m,b} of group){
-   const st=status(b,a,w.interval_days),d=asMaster?null:draft[m.id],included=!ss||ss.required_ids.includes(m.id);
-   const approximate=usesStockLevel(m),short=needsPurchase(b,a),purchase=purchaseFor(w,m);
+   const st=status(b,a,w.interval_days,m.unit),d=asMaster?null:draft[m.id],included=!ss||ss.required_ids.includes(m.id);
+   const approximate=usesStockLevel(m),short=needsPurchase(b,a,m.unit),purchase=purchaseFor(w,m);
    const waiting=purchase&&!purchase.received_at;
    const expanded=editingStock===m.id&&!asMaster&&included;
-   const stockLabel=b?balanceText(b,m.unit):'Оценить';
+   const stockLabel=b?balanceText(b,m.unit,approximate):'Оценить';
    const attrs=`data-id="${m.id}"`;
    const control=approximate
-    ?levelSelect(`aria-label="Остаток: ${escape(m.name)}" data-stock-level="${m.id}"`,d?.stockLevel??(d?.quantity!=null?levelFromBalance({quantity:d.quantity}):levelFromBalance(b)),true)
+    ?levelSelect(`aria-label="Остаток: ${escape(m.name)}" data-stock-level="${m.id}"`,d?.stockLevel??(d?.quantity!=null?levelFromBalance({quantity:d.quantity},m.unit):levelFromBalance(b,m.unit)),m.unit,true)
     :`<label class="wh-quantity-field"><input aria-label="Фактический остаток: ${escape(m.name)}" data-quantity="${m.id}" inputmode="decimal" value="${escape(d?.quantity??b?.quantity??'')}" placeholder="—"><span>${escape(m.unit)}</span></label>`;
    const badges=[
     short&&!waiting?'<span class="wh-stock-status wh-status-low">К закупке</span>':'',
@@ -649,12 +660,12 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
  if(a==='correct'){
   const r=rows(w).find(r=>r.m.id===btn.dataset.id);
   const control=usesStockLevel(r.m)
-   ?`<label>Остаток${levelSelect('name="value" required',levelFromBalance(r.b))}</label>`
+   ?`<label>Остаток${levelSelect('name="value" required',levelFromBalance(r.b,r.m.unit),r.m.unit)}</label>`
    :`<label>Количество (${escape(r.m.unit)})<input name="value" inputmode="decimal" required value="${escape(r.b?.quantity??'')}"></label>`;
   dialog('Исправить остаток',control+'<label>Причина<textarea name="reason" required minlength="3" maxlength="1000"></textarea></label>',
    f=>command({op:'correct',warehouse_id:w.id,reason:f.get('reason'),items:[{...lineVersions(r),...stockValue(r.m,f.get('value'))}]}));
  }
- if(a==='material-balances'){const m=data.materials.find(m=>m.id===btn.dataset.id);const d=dialog(m.name,data.warehouses.map(w=>{const r=rows(w).find(r=>r.m.id===m.id);return r?`<p>${escape(own(w))}: ${escape(balanceText(r.b,m.unit))}</p>`:'';}).join(''),async()=>{});d.querySelector('[type=submit]').hidden=true;}
+ if(a==='material-balances'){const m=data.materials.find(m=>m.id===btn.dataset.id);const d=dialog(m.name,data.warehouses.map(w=>{const r=rows(w).find(r=>r.m.id===m.id);return r?`<p>${escape(own(w))}: ${escape(balanceText(r.b,m.unit,usesStockLevel(m)))}</p>`:'';}).join(''),async()=>{});d.querySelector('[type=submit]').hidden=true;}
  if(a==='history-more'){const events=[...data.history,...older],next=await rpc('crm_stock_read',{p_before:events.at(-1).id});older.push(...next.history);paint();}
  }catch(err){
   error=err.message;

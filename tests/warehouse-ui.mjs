@@ -271,4 +271,24 @@ await saveStock('mb');
 await feedback.getByText('Успешно сохранено',{exact:true}).waitFor();
 assert.equal(calls.at(-1).p_payload.items[0].stock_level,'very_low');
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+await feedback.getByRole('button',{name:'Закрыть'}).click();
+d.print_stock_level_supported=true;
+d.categories.push({id:'cprint',name:'Полиграфия'});
+d.materials.push({id:'print',name:'Открытки',category_id:'cprint',unit:'шт.',active:true,version:1});
+d.assignments.push({warehouse_id:'w1',material_id:'print',active:true,minimum:null,version:1});
+d.balances.push({warehouse_id:'w1',material_id:'print',quantity:50,version:1,checked_at:new Date().toISOString()});
+d.sessions[0].required_ids.push('print');
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await openStock('print');
+const printLevel=page.locator('[data-stock-level=print]');
+assert.equal(await printLevel.inputValue(),'high','50 copies is already a high stock');
+const printLegend=page.locator('.wh-level-legend').filter({hasText:'Как оценить остаток полиграфии'});
+await printLegend.locator('summary').click();
+assert.deepEqual(await printLegend.locator('dd').allTextContents(),['0 шт.','1–10 шт.','11–20 шт.','21–49 шт.','от 50 шт.']);
+await printLevel.selectOption('low');
+await saveStock('print');
+await feedback.getByText('Успешно сохранено',{exact:true}).waitFor();
+assert.deepEqual(calls.at(-1).p_payload.items,[
+ {material_id:'print',version:1,assignment_version:1,material_version:1,stock_level:'low'}
+]);
 assert.deepEqual(errors,[]);console.log('PASS mobile layout, material form, explicit checks, partial inventory, persisted retry, master UI');await browser.close();
