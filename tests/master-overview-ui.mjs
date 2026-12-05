@@ -293,5 +293,39 @@ try{
  await page.getByRole('button',{name:'Сортировка: Сначала старые',exact:true}).waitFor();
  assert.equal(await page.locator('.logout-btn').textContent(),'Выйти');
  assert.equal(await page.locator('#to-top').textContent(),'Наверх');
+ await page.evaluate(()=>{
+  orders=[
+   {id:'plan-one',num:'ПЛ-101',master:'Света',status:'nextweek',items:[{count:3},{count:1}]},
+   {id:'plan-two',num:'ПЛ-102',master:'Юлия',status:'nextweek',items:[{count:2}]},
+   {id:'active-one',num:'РБ-103',master:'Света',status:'work',items:[{count:1}]}
+  ];
+  tasks=[{id:'plan',kind:'capacity_plan',weekStart:capacityWeek().key,capacities:{'Света':6,'Юлия':2,'Вика':0}}];
+  saveOrders=async()=>true;
+  fStatus='all';showArchive=false;search='';
+  renderTab('list');
+ });
+ const total=page.locator('#list-count-lbl');
+ assert.equal(await total.textContent(),'Заказов: 3 · Игрушек: 7');
+ await page.locator('#search-field').fill('ПЛ-10');
+ await page.getByText('Заказов: 2 · Игрушек: 6',{exact:true}).waitFor();
+ const assign=page.locator('#c-plan-one .order-quick-edit select');
+ assert.equal(await assign.locator('option[value="Света"]').textContent(),'Света · 4 из 6 шт.');
+ assert.equal(await assign.locator('option[value="Вика"]').textContent(),'Вика · 0 из 0 шт.');
+ assert.equal(await assign.locator('option[value="Виктория"]').textContent(),'Виктория · 0 шт. · план не задан');
+ await assign.selectOption('Юлия');
+ assert.equal(await assign.locator('option[value="Юлия"]').textContent(),'Юлия · 6 из 2 шт.');
+ assert.equal(await assign.locator('option[value="Света"]').textContent(),'Света · 0 из 6 шт.');
+ await page.evaluate(()=>openEdit('active-one'));
+ await page.locator('#est').selectOption('nextweek');
+ assert.equal(await page.locator('#emas option[value="Юлия"]').textContent(),'Юлия · 6 из 2 шт.');
+ assert.equal(await page.locator('#emas').inputValue(),'Света');
+ await page.evaluate(()=>{closeModal();renderTab('add');});
+ await page.locator('#fst').selectOption('nextweek');
+ assert.equal(await page.locator('#fmas option[value="Юлия"]').textContent(),'Юлия · 6 из 2 шт.');
+ await page.evaluate(()=>{
+  role=realRole='master';masterName='Света';fStatus='all';showArchive=false;
+  renderTab('master');
+ });
+ assert.equal(await page.locator('.orders-total').textContent(),'Заказов: 1 · Игрушек: 1');
  console.log('PASS plain navigation labels, sorting, daily letters, weekly forecast and mobile overview');
 }finally{await browser.close();}

@@ -311,6 +311,7 @@ button{touch-action:manipulation}
 .page-eyebrow{font-size:12px;color:var(--text3);margin-bottom:5px}
 .page-title{font-size:28px;line-height:1.15;letter-spacing:-.7px;font-weight:600;margin:0;color:var(--text1)}
 .page-new{white-space:nowrap;flex-shrink:0}
+.orders-total{margin:0 0 10px;color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums}
 .page-new svg{width:16px;height:16px}
 .main{max-width:none;padding:0;margin:0;width:100%;min-width:0}
 .page-shell[data-page="add"] .page-heading,.page-shell[data-page="overview"] .page-heading:not(.has-page-action){display:none}
@@ -2341,7 +2342,9 @@ function getFilteredOrders(){
 
 function listCardsHtml(list){
   if(!list.length)return'<div class="empty">Заказов не найдено</div>';
-  return list.slice(0,listShown).map(function(o){return orderCard(o);}).join('');
+  var visible=list.slice(0,listShown);
+  var workload=visible.some(function(o){return o.status==='nextweek';})?nextWeekAssignmentLabels():null;
+  return visible.map(function(o){return orderCard(o,workload);}).join('');
 }
 function listMoreBtnHtml(list){
   if(list.length<=listShown)return'';
@@ -2352,6 +2355,9 @@ function showMoreOrders(){
   listShown+=LIST_PAGE_SIZE;
   renderListCards();
 }
+function ordersListTotal(list){
+  return 'Заказов: '+list.length+' · Игрушек: '+list.reduce(function(n,o){return n+orderQty(o);},0);
+}
 function renderListCards(){
   var cardsEl=document.getElementById('list-cards');
   var moreEl=document.getElementById('list-more');
@@ -2360,7 +2366,7 @@ function renderListCards(){
   cardsEl.innerHTML=listCardsHtml(list);
   if(moreEl)moreEl.innerHTML=listMoreBtnHtml(list);
   var lbl=document.getElementById('list-count-lbl');
-  if(lbl)lbl.textContent=(showArchive?'Архивных заказов':search?'Найдено':'Активных заказов')+': '+list.length;
+  if(lbl)lbl.textContent=ordersListTotal(list);
 }
 function tplList(){
   var months=[...new Set(orders.map(function(o){return o.month;}))].sort();
@@ -2446,8 +2452,7 @@ function tplList(){
   html+='</div></div>';
 
   html+='</div>';
-  var listLbl=showArchive?'Архивных заказов':search?'Найдено':('Активных заказов');
-  html+='<div id="list-count-lbl" style="font-size:12px;color:var(--text3);margin-bottom:10px">'+listLbl+': '+list.length+'</div>';
+  html+='<div id="list-count-lbl" class="orders-total" role="status">'+ordersListTotal(list)+'</div>';
   html+='<div id="list-cards">'+listCardsHtml(list)+'</div>';
   html+='<div id="list-more">'+listMoreBtnHtml(list)+'</div>';
   // Архив — подвал списка, а не этап работы: серая кнопка внизу
@@ -2589,7 +2594,7 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
   return html+'</div>';
 }
 
-function orderCard(o){
+function orderCard(o,workload){
   var st=STATUSES[o.status]||STATUSES.new;
   var oTotal=orderTotal(o);
   var paid=oTotal>0&&(o.prepaid||0)>=oTotal;
@@ -2640,8 +2645,9 @@ function orderCard(o){
 
   if(canEdit){
     var quickMasters=assignableMasters();if(o.master&&quickMasters.indexOf(o.master)<0)quickMasters=quickMasters.concat([o.master]);
+    var weekLabels=o.status==='nextweek'?(workload||nextWeekAssignmentLabels()):null;
     html+='<div class="order-quick-edit" aria-label="Быстрое изменение заказа">'
-      +'<label>Мастер<select data-oid="'+uiText(o.id)+'" onchange="quickSetMaster(this.dataset.oid,this.value)"><option value="" disabled'+(!o.master?' selected':'')+'>Не назначен</option>'+quickMasters.map(function(m){return '<option value="'+uiText(m)+'"'+(m===o.master?' selected':'')+'>'+uiText(m)+'</option>';}).join('')+'</select></label>'
+      +'<label>Мастер<select data-oid="'+uiText(o.id)+'" onchange="quickSetMaster(this.dataset.oid,this.value)"><option value="" disabled'+(!o.master?' selected':'')+'>Не назначен</option>'+quickMasters.map(function(m){return '<option value="'+uiText(m)+'"'+(m===o.master?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('')+'</select></label>'
       +'<div class="order-quick-status"><span>Статус</span><button type="button" class="order-quick-status-trigger" data-oid="'+uiText(o.id)+'" onclick="openQuickStatusEdit(this.dataset.oid)" aria-label="Изменить статус заказа '+uiText(o.num)+'"><span class="badge '+(STATUSES[o.status]||STATUSES.new).cls+'">'+uiText((STATUSES[o.status]||STATUSES.new).label)+'</span><span class="edit-mark" aria-hidden="true">✎</span></button></div>'
       +'</div>';
   }
@@ -2836,11 +2842,14 @@ function openQuickStatusEdit(id){
  if(!canManageOrders()||isPreviewMode)return;
  var o=orders.find(function(x){return x.id===id;});if(!o)return;
  var options=o.status==='archived'?['archived']:orderStatusOptions(o.status),el=document.getElementById('quick-status-modal');
+ var weekLoad=o.master&&options.includes('nextweek')?nextWeekAssignmentLabels().get(o.master):null;
  if(el)el.remove();
  el=document.createElement('div');el.id='quick-status-modal';el.className='modal-bg';
  el.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="quick-status-title">'
    +'<div id="quick-status-title" class="modal-title">Статус · '+uiText(o.num)+'</div>'
-   +'<p class="fin-note">Выберите этап заказа</p><div class="quick-status-options" role="group" aria-label="Статусы заказа">'
+   +'<p class="fin-note">Выберите этап заказа</p>'
+   +(weekLoad?'<p class="fin-note">На следующую неделю · '+uiText(weekLoad)+'</p>':'')
+   +'<div class="quick-status-options" role="group" aria-label="Статусы заказа">'
    +options.map(function(k){var disabled=shipBlocked(o,k)||!canChangeOrderStatus(o,k);return '<button type="button" class="btn '+(k===o.status?'btn-primary':'btn-secondary')+'" data-status="'+uiText(k)+'" data-oid="'+uiText(o.id)+'" onclick="chooseQuickStatus(this.dataset.oid,this.dataset.status)"'+(disabled?' disabled':'')+'>'+uiText(STATUSES[k].label)+(k===o.status?' ✓':'')+'</button>';}).join('')
    +'</div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="document.getElementById(\'quick-status-modal\').remove()">Закрыть</button></div></div>';
  document.body.appendChild(el);el.addEventListener('click',function(e){if(e.target===el)el.remove();});
@@ -3941,8 +3950,8 @@ function tplAdd(){
     +'<div class="fg"><label>Телефон</label><input id="fp" type="tel" placeholder="+7 900 000-00-00"></div>'
     +'<div class="fg"><label>Город и адрес</label><input id="fa" placeholder="Москва, ул. Ленина 1"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="fig" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label>Мастер</label><select id="fmas" onchange="previewMasterPay()">'+assignableMasters().map(function(m){return'<option>'+m+'</option>';}).join('')+'</select></div>'
-    +'<div class="fg"><label>Статус</label><select id="fst">'+orderStatusOptions(null).map(function(k){return'<option value="'+k+'">'+STATUSES[k].label+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay()">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg"><label for="fst">Статус</label><select id="fst" onchange="updateWeekMasterOptions(\'fmas\',this.value)">'+orderStatusOptions(null).map(function(k){return'<option value="'+k+'">'+STATUSES[k].label+'</option>';}).join('')+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц производства</label><input id="fm" type="month" style="width:100%" value="'+dm+'" oninput="updateDayMax(\'fm\',\'fdd\')"></div>'
     +'<div class="fg"><label>Предоплата (₽)</label><input id="fpre" type="number" value="0"></div>'
     +'<div class="fg"><label>День сдачи (1–'+maxDay(dm)+')</label><input id="fdd" type="number" min="1" max="'+maxDay(dm)+'" placeholder="15" oninput="updateDayMax(\'fm\',\'fdd\')"></div>'
@@ -4041,7 +4050,8 @@ function openEdit(id){
   // текущий выбор в списке, иначе правка формы молча перекинула бы заказ на другого.
   var masOptsList=assignableMasters();
   if(o.master&&masOptsList.indexOf(o.master)<0)masOptsList=masOptsList.concat([o.master]);
-  let masOpts=masOptsList.map(function(m){return'<option'+(o.master===m?' selected':'')+'>'+m+'</option>';}).join('');
+  var weekLabels=o.status==='nextweek'?nextWeekAssignmentLabels():null;
+  let masOpts=masOptsList.map(function(m){return'<option value="'+uiText(m)+'"'+(o.master===m?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('');
   let stOpts=orderStatusOptions(o.status).filter(function(k){return k!=='archived'||o.status==='archived';}).map(function(k){return'<option value="'+k+'"'+(o.status===k?' selected':'')+'>'+STATUSES[k].label+'</option>';}).join('');
   var itemsHtml=getItems(o).map(itemBlockHtml).join('');
   el.innerHTML='<div class="modal">'
@@ -4052,8 +4062,8 @@ function openEdit(id){
     +'<div class="fg"><label>Телефон</label><input id="ep" value="'+esc(o.phone)+'"></div>'
     +'<div class="fg"><label>Адрес</label><input id="ea" value="'+esc(o.address)+'"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="eig" value="'+esc(o.instagram)+'" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label>Мастер</label><select id="emas">'+masOpts+'</select></div>'
-    +'<div class="fg"><label>Статус</label><select id="est">'+stOpts+'</select></div>'
+    +'<div class="fg"><label for="emas">Мастер</label><select id="emas">'+masOpts+'</select></div>'
+    +'<div class="fg"><label for="est">Статус</label><select id="est" onchange="updateWeekMasterOptions(\'emas\',this.value)">'+stOpts+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц</label><input id="em" type="month" style="width:100%" value="'+(o.month||'')+'" oninput="updateDayMax(\'em\',\'edd\')"></div>'
     +'<div class="fg"><label>Оплачено клиентом (₽)</label><input id="epre" readonly type="number" value="'+(o.prepaid||0)+'"></div>'
     +'<div class="fg"><button type="button" class="btn btn-secondary" data-id="'+uiText(o.id)+'" onclick="closeModal();finReview(this.dataset.id)">Оплаты и возвраты</button></div>'
@@ -6106,6 +6116,7 @@ function tplMaster(){
   if(showArchive){
     var arch=doneList.filter(function(o){return fMonth==='all'||o.month===fMonth;})
       .sort(function(a,b){return (b.month||'').localeCompare(a.month||'')||((b.created||0)-(a.created||0));});
+    html+='<div class="orders-total" role="status">'+ordersListTotal(arch)+'</div>';
     if(!arch.length){html+='<div class="empty">Архив пуст</div>';return html;}
     arch.forEach(function(o){
       html+='<div class="card" id="c-'+o.id+'" style="margin-bottom:8px;opacity:.85">'
@@ -6119,6 +6130,7 @@ function tplMaster(){
     return html;
   }
 
+  html+='<div class="orders-total" role="status">'+ordersListTotal(filtered)+'</div>';
   if(!filtered.length){html+='<div class="empty">Нет заказов</div>';return html;}
   filtered.forEach(function(o){
     var st=STATUSES[o.status]||STATUSES.new;
@@ -8160,6 +8172,20 @@ function capacityAssigned(){
   orders.filter(function(o){return o.status==='nextweek';}).forEach(function(o){if(known.has(o.master))map[o.master].push(o);else unassigned.push(o);});
   var assignedOrders=finSum(Object.values(map),function(list){return list.length;});
   return {map:map,unassigned:unassigned,assignedOrders:assignedOrders,unassignedToys:finSum(unassigned,orderQty),total:finSum(Object.values(map),function(list){return finSum(list,orderQty);})+finSum(unassigned,orderQty)};
+}
+function nextWeekAssignmentLabels(){
+  var assigned=capacityAssigned(),capacity=capacityValues();
+  return new Map(MASTERS.map(function(name){
+    var toys=finSum(assigned.map[name],orderQty);
+    var value=Object.hasOwn(capacity,name)?toys+' из '+capacity[name]+' шт.':toys+' шт. · план не задан';
+    return [name,name+' · '+value];
+  }));
+}
+function updateWeekMasterOptions(id,status){
+  var select=document.getElementById(id);
+  if(!select)return;
+  var labels=status==='nextweek'?nextWeekAssignmentLabels():null;
+  Array.from(select.options).forEach(function(option){option.textContent=labels?.get(option.value)||option.value;});
 }
 function capacityLatestValues(){
   var rows=capacityRows().filter(function(t){return t.capacities&&typeof t.capacities==='object';}).sort(function(a,b){return String(b.weekStart||'').localeCompare(String(a.weekStart||''));});
