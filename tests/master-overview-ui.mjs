@@ -92,7 +92,7 @@ try{
  await page.getByText(/Раз в две недели сверяйте/).waitFor();
  await page.locator('#tabs-bar').getByRole('button',{name:'Обзор'}).click();
  assert.equal(await page.locator('#main > :first-child').getAttribute('id'),'daily-greeting-root');
- await page.getByRole('heading',{name:'Добрый день, Света!'}).waitFor();
+ await page.getByRole('heading',{name:'Добрый вечер, Света!'}).waitFor();
  assert.match(await page.locator('.daily-greeting time').textContent(),/пятница, 4 декабря 2026/);
  await page.getByText(/Ответ до пятницы.*23:59 по Владивостоку/).waitFor();
  assert.equal(await page.locator('.mw-progress strong').textContent(),'1 из 3');
@@ -176,7 +176,8 @@ try{
     {id:'else',master:'Света',status:'ready',closed:true,items:[{count:9}]}];
   window.mockResponses=[];renderTab('overview');
  });
- await page.getByRole('heading',{name:'Добрый день, Даша!'}).waitFor();
+ await page.getByRole('heading',{name:'Доброй ночи, Даша!'}).waitFor();
+ assert.match(await page.locator('.daily-greeting time').textContent(),/суббота, 5 декабря 2026/);
  assert.deepEqual(await page.locator('#tabs-bar .tab:visible > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
  assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','1']);
  const shipping=page.locator('.mw-shipping details').filter({hasText:'К отправке'});

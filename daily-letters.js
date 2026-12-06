@@ -1,19 +1,27 @@
-const timeZone='Europe/Moscow';
-const dateFormat=new Intl.DateTimeFormat('ru-RU',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
-const hourFormat=new Intl.DateTimeFormat('ru-RU',{timeZone,hour:'2-digit',hourCycle:'h23'});
-const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+const letterTimeZone='Europe/Moscow';
+const letterDayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:letterTimeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+const letterWeekdayFormat=new Intl.DateTimeFormat('en-US',{timeZone:letterTimeZone,weekday:'short'});
+const greetingFormats=Object.fromEntries(['Asia/Vladivostok','Asia/Irkutsk','Europe/Moscow'].map(timeZone=>[timeZone,{
+ date:new Intl.DateTimeFormat('ru-RU',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric'}),
+ hour:new Intl.DateTimeFormat('ru-RU',{timeZone,hour:'2-digit',hourCycle:'h23'})
+}]));
+const greetingZones=new Map([
+ ['даша','Asia/Vladivostok'],['дарья','Asia/Vladivostok'],['света','Asia/Irkutsk'],['светлана','Asia/Irkutsk']
+]);
 const audiences={master:'Мастера',coo:'Александра',founder:'Дарья'};
 const categories={humor:'Юмор',warm:'Тепло',care:'Забота',personal:'Личное'};
 const sampleNames={master:'Света',coo:'Саша',founder:'Даша'};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const selectOptions=(choices,current)=>Object.entries(choices).map(([key,label])=>'<option value="'+key+'"'+(key===current?' selected':'')+'>'+escape(label)+'</option>').join('');
 
-export function moscowGreeting(now=new Date()){
- const hour=Number(hourFormat.format(now));
- return {day:dayFormat.format(now),date:dateFormat.format(now),text:hour<6?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'};
+export function personalGreeting(name,now=new Date()){
+ const timeZone=greetingZones.get(String(name??'').trim().toLowerCase())||'Europe/Moscow';
+ const format=greetingFormats[timeZone];
+ const hour=Number(format.hour.format(now));
+ return {date:format.date.format(now),text:hour<6?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер'};
 }
 function greetingHtml(name,message,now,notice='',preview=false){
- const greeting=moscowGreeting(now);
+ const greeting=personalGreeting(name,now);
  const pair=message?.kind==='pair';
  const label=pair
   ?'<small class="daily-pair-mark"><span class="daily-pair-stars" aria-hidden="true">✧✧</span><span>У этого есть вторая сторона</span><span class="daily-pair-hint">У второй участницы сегодня связанное послание.</span></small>'
@@ -41,7 +49,7 @@ let masterPreviewCache;
 async function masterPreview(now,day){
  if(masterPreviewCache?.day===day)return masterPreviewCache.message;
  const {catalog}=await rpc('crm_daily_letter_admin');
- const weekday=new Intl.DateTimeFormat('en-US',{timeZone,weekday:'short'}).format(now);
+ const weekday=letterWeekdayFormat.format(now);
  const weekend=['Fri','Sat','Sun'].includes(weekday);
  const pool=(catalog?.messages||[]).filter(m=>m.audience==='master'&&m.kind==='ordinary'&&m.enabled&&Boolean(m.weekend)===weekend);
  const dayNumber=Date.parse(day)/86400000;
@@ -63,7 +71,8 @@ export function mountGreeting(root,name){
   if(!stillCurrent())return;
   clearTimeout(greetingTimer);
   const now=new Date();
-  const day=moscowGreeting(now).day;
+  // The message day is shared with the server, including paired messages.
+  const day=letterDayFormat.format(now);
   if(shown!==day){
    shown=day;
    const cached=!preview&&greetingCache?.profile===profile&&greetingCache.day===day?greetingCache.message:null;
@@ -73,7 +82,7 @@ export function mountGreeting(root,name){
     try{
      const message=previewMaster?await masterPreview(now,day):await rpc('crm_daily_letter');
      if(!stillCurrent())return;
-     if(moscowGreeting().day!==day){render();return;}
+     if(letterDayFormat.format(new Date())!==day){render();return;}
      if(!preview&&message?.text)greetingCache={profile,day,message};
      root.innerHTML=greetingHtml(name,message,new Date(),'<small>На сегодня послание пока недоступно.</small>',previewMaster);
     }catch{
@@ -83,8 +92,9 @@ export function mountGreeting(root,name){
     }
    }
   }else{
-   const heading=root.querySelector('h2');
-   if(heading)heading.textContent=moscowGreeting(now).text+', '+name+'!';
+   const greeting=personalGreeting(name,now);
+   root.querySelector('time').textContent=greeting.date;
+   root.querySelector('h2').textContent=greeting.text+', '+name+'!';
   }
   if(stillCurrent()){
    const stamp=Date.now();

@@ -2286,7 +2286,7 @@ function renderTab(t){
   else if(t==='daily-letters'){
     m.innerHTML='<section id="daily-letters-admin" aria-label="Коллекции ежедневных посланий"></section>';
     const adminRoot=document.getElementById('daily-letters-admin');
-    import('./daily-letters.js?v=plain-labels').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
+    import('./daily-letters.js?v=local-greetings').then(module=>module.mountAdmin(adminRoot)).catch(()=>{
       if(adminRoot.isConnected)adminRoot.textContent='Не удалось открыть коллекцию посланий.';
     });
   }
@@ -2295,7 +2295,7 @@ function renderTab(t){
     m.insertAdjacentHTML('afterbegin','<section id="daily-greeting-root" aria-label="Персональное приветствие"></section>');
     const greetingRoot=document.getElementById('daily-greeting-root');
     const greetingName=role==='manager'?'Саша':role==='director'?DIRECTOR_MASTER:(masterName||crmProfile?.name||'Мастер');
-    import('./daily-letters.js?v=plain-labels').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
+    import('./daily-letters.js?v=local-greetings').then(module=>module.mountGreeting(greetingRoot,greetingName)).catch(()=>{});
     if(role==='manager'&&!isPreviewMode){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');

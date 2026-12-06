@@ -1,8 +1,22 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
-const {moscowGreeting}=await import('data:text/javascript;base64,'+fs.readFileSync('daily-letters.js').toString('base64'));
-assert.notEqual(moscowGreeting(new Date('2026-12-03T20:59:59Z')).day,moscowGreeting(new Date('2026-12-03T21:00:00Z')).day);
+const {personalGreeting}=await import('data:text/javascript;base64,'+fs.readFileSync('daily-letters.js').toString('base64'));
+for(const [name,midnight] of [
+ ['Даша','2026-12-03T14:00:00Z'],['Дарья','2026-12-03T14:00:00Z'],
+ ['Света','2026-12-03T16:00:00Z'],['Светлана','2026-12-03T16:00:00Z'],
+ ['Саша','2026-12-03T21:00:00Z'],['Вика','2026-12-03T21:00:00Z']
+]){
+ const before=personalGreeting(name,new Date(Date.parse(midnight)-1)),after=personalGreeting(name,new Date(midnight));
+ assert.match(before.date,/3 декабря/);
+ assert.equal(before.text,'Добрый вечер');
+ assert.match(after.date,/4 декабря/);
+ assert.equal(after.text,'Доброй ночи');
+}
+const instant=new Date('2026-12-04T02:00:00Z');
+assert.equal(personalGreeting('Даша',instant).text,'Добрый день');
+assert.equal(personalGreeting('Света',instant).text,'Доброе утро');
+assert.equal(personalGreeting('Юлия',instant).text,'Доброй ночи');
 const db=new PGlite();
 const ids=Array.from({length:6},(_,i)=>'00000000-0000-4000-8000-00000000000'+(i+1));
 const stamp=day=>'2026-12-'+String(day).padStart(2,'0')+'T09:00:00Z';
