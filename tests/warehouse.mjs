@@ -214,6 +214,27 @@ await test('purchase receipts update the balance once and check concurrent edits
  }
  await db.exec('reset role');
 });
+await test('plush accepts the two purchase assessments and preserves previously counted metres',async()=>{
+ const migration=fs.readFileSync(new URL('../warehouse/009-plush-stock-levels.sql',import.meta.url),'utf8');
+ await db.exec(migration);await db.exec(migration);
+ await user(manager);
+ const catalog=await read();
+ assert.equal(catalog.plush_stock_level_supported,true);
+ const category=catalog.categories.find(c=>c.name==='Ткани');
+ const plush=(await cmd({op:'material',category_id:category.id,name:'Плюш Минки',unit:'м'})).id;
+ const ordinary=(await cmd({op:'material',category_id:category.id,name:'Другая ткань',unit:'м'})).id;
+ await cmd({op:'assign',items:[plush,ordinary].map(id=>({owner_id:master,material_id:id,active:true,minimum:2,version:0}))});
+ const correct=(item)=>cmd({op:'correct',warehouse_id:w.id,reason:'Сверка плюша',items:[item]});
+ await correct(line(plush,1.25));
+ await assert.rejects(correct({...line(plush,undefined,1),stock_level:'normal'}),/оценку остатка/);
+ await assert.rejects(correct({...line(ordinary,undefined),stock_level:'low'}),/оценку остатка/);
+ assert.equal((await read()).balances.find(b=>b.material_id===plush).quantity,1.25);
+ await correct({...line(plush,undefined,1),stock_level:'low'});
+ assert.equal((await read()).balances.find(b=>b.material_id===plush).stock_level,'low');
+ await correct({...line(plush,undefined,2),stock_level:'high'});
+ assert.equal((await read()).balances.find(b=>b.material_id===plush).stock_level,'high');
+ await db.exec('reset role');
+});
 await test('migration refuses an existing warehouse',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/уже существует/);await db.exec('rollback');});
 await db.exec('alter schema crm_stock rename to stock_test_existing;alter table storage.objects disable row level security');
 await test('migration refuses unprotected photo storage',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/RLS storage.objects/);await db.exec('rollback');});

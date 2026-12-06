@@ -291,6 +291,9 @@ await page.getByRole('button',{name:'Обновить данные'}).click();
 await openStock('print');
 const printLevel=page.locator('[data-stock-level=print]');
 assert.equal(await printLevel.inputValue(),'high','50 copies is already a high stock');
+assert.deepEqual(await printLevel.locator('option').allTextContents(),[
+ 'Оценить остаток','Нет в наличии · 0 шт.','Очень мало · 1–10 шт.','Мало · 11–20 шт.','Нормально · 21–49 шт.','Много · от 50 шт.'
+]);
 const printLegend=page.locator('.wh-level-legend').filter({hasText:'Как оценить остаток полиграфии'});
 await printLegend.locator('summary').click();
 assert.deepEqual(await printLegend.locator('dd').allTextContents(),['0 шт.','1–10 шт.','11–20 шт.','21–49 шт.','от 50 шт.']);
@@ -321,4 +324,34 @@ assert.equal(firstAttempt.p_payload.quantity,2.5);
 assert.equal(d.balances[0].quantity,2.5);
 await feedback.getByRole('button',{name:'Закрыть'}).click();
 await page.getByText('Нет ожидаемых поставок.').waitFor();
+d.plush_stock_level_supported=true;
+d.materials.push({id:'plush',name:'Плюш Минки',category_id:'c1',unit:'м',active:true,version:1});
+d.assignments.push({warehouse_id:'w1',material_id:'plush',active:true,minimum:2,version:1});
+d.balances.push({warehouse_id:'w1',material_id:'plush',quantity:1,version:1,checked_at:new Date().toISOString()});
+d.sessions[0].required_ids.push('plush');
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await page.getByRole('button',{name:'По мастерам',exact:true}).click();
+await openStock('plush');
+const plushLevel=page.locator('[data-stock-level=plush]');
+assert.equal(await plushLevel.inputValue(),'','existing metres do not imply a number of toys');
+assert.deepEqual(await plushLevel.locator('option').allTextContents(),[
+ 'Оценить остаток','Надо заказать · хватит на 1–2 игрушки или меньше','Не надо заказывать · хватит на 5+ игрушек'
+]);
+await plushLevel.selectOption('low');
+await saveStock('plush');
+await feedback.getByText('Успешно сохранено',{exact:true}).waitFor();
+assert.deepEqual(calls.at(-1).p_payload.items,[
+ {material_id:'plush',version:1,assignment_version:1,material_version:1,stock_level:'low'}
+]);
+const plushBalance=d.balances.find(b=>b.material_id==='plush');
+plushBalance.quantity=null;plushBalance.stock_level='low';
+await feedback.getByRole('button',{name:'Закрыть'}).click();
+await page.getByRole('button',{name:'Обновить данные'}).click();
+const plushCard=page.locator('.wh-stock').filter({hasText:'Плюш Минки'});
+await plushCard.getByText('К закупке',{exact:true}).waitFor();
+plushBalance.stock_level='high';
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await plushCard.getByRole('button',{name:/Не надо заказывать/}).waitFor();
+assert.equal(await plushCard.getByText('К закупке',{exact:true}).count(),0);
+
 assert.deepEqual(errors,[]);console.log('PASS mobile layout, material form, explicit checks, partial inventory, persisted retry, master UI');await browser.close();
