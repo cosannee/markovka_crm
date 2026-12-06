@@ -212,3 +212,10 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
  #warehouse-root .wh-overview-tools>input[type=search]{grid-column:1/-1}
  .wh-matrix tr>th:first-child{width:130px;min-width:130px}
 }
+.wh-receipt-preview{margin-top:14px;padding-top:10px;border-top:1px solid var(--divider)}
+.wh-receipt-preview summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:600}
+.wh-receipt-preview summary b{margin-left:5px;color:var(--accent)}
+.wh-receipt-list li>div{min-width:0;overflow-wrap:anywhere}
+.wh-receipt-list small{color:var(--text3)}
+.wh-receipt-list .btn{flex:none}
+@media(max-width:420px){#warehouse-root .wh-tabs .btn{font-size:11px;white-space:normal;line-height:1.15}}

@@ -7,7 +7,16 @@ const root=new URL('../',import.meta.url);const source=fs.readFileSync(new URL('
 const css=[...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
 let admin=true,fail='',conflict=false,calls=[];
 const d={admin:true,purchases:[],people:[{id:'p1',name:'Вика'},{id:'p2',name:'Юлия'},{id:'director',name:'Даша'}],categories:[{id:'c1',name:'Ткани'}],materials:[{id:'m1',name:'Тёмно-пудровый муслин',category_id:'c1',sku:'Н1',unit:'м',active:true,version:1},{id:'m2',name:'Пуговицы',category_id:'c1',sku:'П2',unit:'шт.',active:true,version:1}],warehouses:[{id:'w1',owner_id:'p1',interval_days:14,version:1}],assignments:[{warehouse_id:'w1',material_id:'m1',active:true,minimum:2,version:1},{warehouse_id:'w1',material_id:'m2',active:true,minimum:null,version:1}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:0,version:1,checked_at:new Date().toISOString()}],sessions:[],lines:[],history:[]};
-await page.route('http://localhost:8324/**',async route=>{const path=new URL(route.request().url()).pathname;if(path.endsWith('crm_stock_read'))return route.fulfill({json:{...d,admin}});if(path.endsWith('crm_stock_command')){const body=route.request().postDataJSON();calls.push(body);const p=body.p_payload;if(p.op==='purchase_ordered')d.purchases.push({warehouse_id:p.warehouse_id,material_id:p.material_id,ordered_at:new Date().toISOString(),received_at:null});if(conflict&&body.p_payload.op==='inventory')return route.fulfill({status:409,json:{message:'Остаток изменился на другом устройстве. Обновите данные'}});if(fail===body.p_payload.op)return route.abort();if(body.p_payload.op==='start'&&!d.sessions.length)d.sessions.push({id:'s1',warehouse_id:'w1',required_ids:['m1','m2'],completed_at:null});return route.fulfill({json:{ok:true,id:body.p_payload.op==='start'?'s1':'w1'}});}if(path.endsWith('.js'))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(new URL('warehouse/warehouse.js',root),'utf8')});if(path.endsWith('.css'))return route.fulfill({contentType:'text/css',body:fs.readFileSync(new URL('warehouse/warehouse.css',root),'utf8')});return route.fulfill({contentType:'text/html',body:`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><link rel="stylesheet" href="/warehouse.css"></head><body style="padding:16px"><main id="warehouse-root"></main><script>const crmProfile={id:'test-account'},DIRECTOR_MASTER='Даша',isPreviewMode=false,SB_URL='http://localhost:8324';function sbFetch(...a){return fetch(...a)}function sbHeaders(){return {}}</script><script src="/warehouse.js"></script><script>CrmWarehouse.mount()</script></body></html>`});});
+await page.route('http://localhost:8324/**',async route=>{const path=new URL(route.request().url()).pathname;if(path.endsWith('crm_stock_read'))return route.fulfill({json:{...d,admin}});if(path.endsWith('crm_stock_command')){const body=route.request().postDataJSON();calls.push(body);const p=body.p_payload;
+ if(p.op==='purchase_received'){
+  if(fail==='purchase_received')return route.abort();
+  const purchase=d.purchases.find(purchase=>purchase.warehouse_id===p.warehouse_id&&purchase.material_id===p.material_id);
+  purchase.received_at=new Date().toISOString();
+  const balance=d.balances.find(b=>b.warehouse_id===p.warehouse_id&&b.material_id===p.material_id);
+  balance.quantity=p.total_quantity??balance.quantity+p.quantity;balance.stock_level=null;balance.checked_at=purchase.received_at;
+  return route.fulfill({json:{ok:true}});
+ }
+if(p.op==='purchase_ordered')d.purchases.push({warehouse_id:p.warehouse_id,material_id:p.material_id,ordered_at:new Date().toISOString(),received_at:null});if(conflict&&body.p_payload.op==='inventory')return route.fulfill({status:409,json:{message:'Остаток изменился на другом устройстве. Обновите данные'}});if(fail===body.p_payload.op)return route.abort();if(body.p_payload.op==='start'&&!d.sessions.length)d.sessions.push({id:'s1',warehouse_id:'w1',required_ids:['m1','m2'],completed_at:null});return route.fulfill({json:{ok:true,id:body.p_payload.op==='start'?'s1':'w1'}});}if(path.endsWith('.js'))return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(new URL('warehouse/warehouse.js',root),'utf8')});if(path.endsWith('.css'))return route.fulfill({contentType:'text/css',body:fs.readFileSync(new URL('warehouse/warehouse.css',root),'utf8')});return route.fulfill({contentType:'text/html',body:`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style><link rel="stylesheet" href="/warehouse.css"></head><body style="padding:16px"><main id="warehouse-root"></main><script>const crmProfile={id:'test-account'},DIRECTOR_MASTER='Даша',isPreviewMode=false,SB_URL='http://localhost:8324';function sbFetch(...a){return fetch(...a)}function sbHeaders(){return {}}</script><script src="/warehouse.js"></script><script>CrmWarehouse.mount()</script></body></html>`});});
 let uploadedPhoto;
 await page.route('**/storage/v1/object/crm-materials/*',async route=>{
   const request=route.request();
@@ -291,4 +300,25 @@ await feedback.getByText('Успешно сохранено',{exact:true}).waitF
 assert.deepEqual(calls.at(-1).p_payload.items,[
  {material_id:'print',version:1,assignment_version:1,material_version:1,stock_level:'low'}
 ]);
+await feedback.getByRole('button',{name:'Закрыть'}).click();
+admin=true;
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await page.getByRole('button',{name:'Поставки',exact:true}).click();
+await page.getByRole('heading',{name:'Уже заказанные позиции · 1'}).waitFor();
+await page.getByRole('button',{name:/Принять:.*муслин.*Вика/}).click();
+const receipt=page.getByRole('dialog').filter({hasText:'Принять поставку'});
+await receipt.getByLabel('Пришло (м)',{exact:true}).fill('2,5');
+assert.equal(await receipt.getByLabel(/Всего на складе/).count(),0);
+fail='purchase_received';
+await receipt.getByRole('button',{name:'Сохранить',exact:true}).click();
+await receipt.getByRole('button',{name:'Повторить сохранение'}).waitFor();
+const firstAttempt=calls.at(-1);
+fail='';
+await receipt.getByRole('button',{name:'Повторить сохранение'}).click();
+await feedback.getByText('Поставка принята',{exact:true}).waitFor();
+assert.deepEqual(calls.at(-1),firstAttempt);
+assert.equal(firstAttempt.p_payload.quantity,2.5);
+assert.equal(d.balances[0].quantity,2.5);
+await feedback.getByRole('button',{name:'Закрыть'}).click();
+await page.getByText('Нет ожидаемых поставок.').waitFor();
 assert.deepEqual(errors,[]);console.log('PASS mobile layout, material form, explicit checks, partial inventory, persisted retry, master UI');await browser.close();

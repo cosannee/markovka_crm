@@ -27,7 +27,7 @@ try{
    }
    if(url.endsWith('/crm_daily_letter'))return new Response(JSON.stringify(window.mockDailyLetter||{text:'Послание для проверки',author:'Другой автор'}),{status:200});
    if(url.includes('crm_stock_read')&&window.clothingStockFixture)return new Response(JSON.stringify(window.clothingStockFixture),{status:200});
-   if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',people:[{id:'master-overview-test',name:'Света'}],
+   if(url.includes('crm_stock_read'))return new Response(JSON.stringify({admin:role==='manager',purchases:[{warehouse_id:'w1',material_id:'m2',ordered_at:'2026-12-03T11:00:00Z',received_at:null}],people:[{id:'master-overview-test',name:'Света'}],
     warehouses:[{id:'w1',owner_id:'master-overview-test',interval_days:14}],balances:[{warehouse_id:'w1',material_id:'m1',quantity:1,checked_at:'2026-12-03T10:00:00Z'},{warehouse_id:'w1',material_id:'m2',quantity:12,checked_at:'2026-12-03T10:00:00Z'}],
     materials:[{id:'m1',name:'Нитки',unit:'шт.',active:true,category_id:'c1'},{id:'m2',name:'Подкладка',unit:'м',active:true,category_id:'c1'}],
     assignments:[{warehouse_id:'w1',material_id:'m1',active:true,minimum:2},{warehouse_id:'w1',material_id:'m2',active:true,minimum:2}],categories:[{id:'c1',name:'Ткани'}],sessions:[],lines:[],history:[]}),{status:200});
@@ -150,9 +150,9 @@ try{
  await page.locator('.mw-manager li').filter({hasText:'Света'}).getByText('0 шт.').waitFor();
  assert.ok((await page.locator('.mw-manager time').textContent()).match(/\d{2}:\d{2}/));
  await managerNav.getByRole('button',{name:/Склад/}).click();
- const purchasePreview=page.getByRole('region',{name:'Склад: к закупке'});
+ const purchasePreview=page.getByRole('region',{name:'Склад: закупки и поставки'});
  await purchasePreview.getByText('Нитки',{exact:true}).waitFor();
- assert.equal(await purchasePreview.getByText('Подкладка',{exact:true}).count(),0);
+ assert.equal(await purchasePreview.getByText('Подкладка',{exact:true}).isVisible(),false);
  await purchasePreview.getByRole('button',{name:'Все позиции к закупке · 1'}).click();
  const warehouse=page.locator('#warehouse-root');
  await warehouse.getByRole('table').waitFor();
@@ -161,6 +161,14 @@ try{
  await warehouse.getByRole('checkbox',{name:/К закупке/}).uncheck();
  await warehouse.getByRole('rowheader',{name:'Подкладка'}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.evaluate(()=>renderTab('overview'));
+ const alreadyOrdered=purchasePreview.locator('details').filter({hasText:'Уже заказанные позиции'});
+ await alreadyOrdered.locator('summary').click();
+ await alreadyOrdered.getByText(/Света · Заказано/).waitFor();
+ await alreadyOrdered.getByRole('button',{name:'Принять: Подкладка, Света'}).click();
+ const arrival=page.getByRole('dialog').filter({hasText:'Принять поставку'});
+ await arrival.getByLabel('Пришло (м)',{exact:true}).waitFor();
+ await arrival.getByRole('button',{name:'Отмена',exact:true}).click();
  await page.evaluate(()=>renderTab('daily-letters'));
  await page.getByRole('button',{name:'Добавить послание'}).click();
  const editor=page.getByRole('dialog');

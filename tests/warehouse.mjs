@@ -171,6 +171,49 @@ await test('print stock levels and catalog seed preserve exact paper quantities'
  assert.equal(balances.find(b=>b.material_id===paper.id).quantity,9);
  await db.exec('reset role');
 });
+await test('purchase receipts update the balance once and check concurrent edits',async()=>{
+ const migration=fs.readFileSync(new URL('../warehouse/008-purchase-receipts.sql',import.meta.url),'utf8');
+ await db.exec(migration);await db.exec(migration);
+ await user(manager);
+ const catalog=await read();
+ const materials=['Наклейки [Марковка]','Открытки'].map(name=>catalog.materials.find(m=>m.name===name));
+ await cmd({op:'assign',items:materials.map(m=>({owner_id:master,material_id:m.id,active:true,minimum:null,version:0}))});
+ const [exact,estimated]=materials;
+ const correction=(m,values)=>cmd({op:'correct',warehouse_id:w.id,reason:'Сверка перед поставкой',items:[{...line(m.id,undefined),...values}]});
+ await correction(exact,{quantity:3});
+ await correction(estimated,{stock_level:'low'});
+ for(const m of materials)await cmd({op:'purchase_ordered',warehouse_id:w.id,material_id:m.id,ordered_at:null});
+ const stock=await read();
+ const forMaterial=m=>({
+  op:'purchase_received',warehouse_id:w.id,material_id:m.id,quantity:4,version:1,assignment_version:1,material_version:1,
+  ordered_at:stock.purchases.find(p=>p.warehouse_id===w.id&&p.material_id===m.id).ordered_at
+ });
+ const receive=cmd;
+ const request=crypto.randomUUID();
+ await user(master);
+ await assert.rejects(receive(forMaterial(exact)),/Нет доступа/);
+ await user(manager);
+ await assert.rejects(receive({...forMaterial(exact),version:0}),/изменились/);
+ await assert.rejects(receive({...forMaterial(exact),quantity:1.5}),/количество/);
+ await assert.rejects(receive(forMaterial(estimated)),/точный остаток/);
+ const saved=await receive(forMaterial(exact),request);
+ assert.equal(saved.ok,true);
+ assert.deepEqual(await receive(forMaterial(exact),request),saved);
+ await assert.rejects(receive(forMaterial(exact)),/Статус закупки уже изменился/);
+ await receive({...forMaterial(estimated),total_quantity:16});
+ const after=await read();
+ for(const [m,quantity] of [[exact,7],[estimated,16]]){
+  const balance=after.balances.find(b=>b.warehouse_id===w.id&&b.material_id===m.id);
+  assert.equal(balance.quantity,quantity);
+  assert.equal(balance.stock_level,null);
+  assert.equal(balance.version,2);
+  assert.equal(after.purchases.find(p=>p.warehouse_id===w.id&&p.material_id===m.id).received_at,balance.checked_at);
+  const receipts=after.history.filter(e=>e.warehouse_id===w.id&&e.material_id===m.id&&e.action==='purchase_received');
+  assert.equal(receipts.length,1);
+  assert.equal(receipts[0].after_value.received_quantity,4);
+ }
+ await db.exec('reset role');
+});
 await test('migration refuses an existing warehouse',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/уже существует/);await db.exec('rollback');});
 await db.exec('alter schema crm_stock rename to stock_test_existing;alter table storage.objects disable row level security');
 await test('migration refuses unprotected photo storage',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/RLS storage.objects/);await db.exec('rollback');});

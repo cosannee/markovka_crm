@@ -631,7 +631,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
-<link rel="stylesheet" href="warehouse/warehouse.css?v=paper-brick">
+<link rel="stylesheet" href="warehouse/warehouse.css?v=purchase-receipts">
 <link rel="stylesheet" href="master-overview.css?v=awaiting-payment">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
@@ -2268,7 +2268,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=print-levels').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=purchase-receipts').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2300,7 +2300,7 @@ function renderTab(t){
       if(managerOverviewSection==='next')document.getElementById('next-week-panel')?.insertAdjacentHTML('afterend','<section id="master-week-root" aria-label="Ответы мастеров"></section>');
       const stockRoot=document.getElementById('overview-stock-preview');
       const badge=document.getElementById('overview-stock-count');
-      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=print-levels').then(function(){
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=purchase-receipts').then(function(){
         CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';});
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
@@ -3428,7 +3428,7 @@ function managerOverviewNav(){
 function tplWeekOverview(){
   if(!canSeeOverview())return '';
   var nav=role==='manager'?managerOverviewNav():'';
-  var stockPreview=role==='manager'?'<section id="overview-stock-preview" class="mw-panel" aria-label="Склад: к закупке"'+(managerOverviewSection==='stock'?'':' hidden')+'><p role="status">Загружаем список к закупке…</p></section>':'';
+  var stockPreview=role==='manager'?'<section id="overview-stock-preview" class="mw-panel" aria-label="Склад: закупки и поставки"'+(managerOverviewSection==='stock'?'':' hidden')+'><p role="status">Загружаем список к закупке…</p></section>':'';
   if(role==='manager'&&managerOverviewSection==='stock')return nav+stockPreview;
   if(role==='manager'&&managerOverviewSection==='next')return nav+tplDashboardSummary(orders,'next')+stockPreview;
   var list=overviewOrders(),groups={shipping:[],unpaid:[],waybill:[],production:[],check:[]};
