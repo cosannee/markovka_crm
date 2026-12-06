@@ -335,7 +335,7 @@ await openStock('plush');
 const plushLevel=page.locator('[data-stock-level=plush]');
 assert.equal(await plushLevel.inputValue(),'','existing metres do not imply a number of toys');
 assert.deepEqual(await plushLevel.locator('option').allTextContents(),[
- 'Оценить остаток','Надо заказать · хватит на 1–2 игрушки или меньше','Не надо заказывать · хватит на 5+ игрушек'
+ 'Оценить остаток','Надо заказать · хватит меньше чем на 5 зайчиков','Ещё есть · хватит на 5+ зайчиков'
 ]);
 await plushLevel.selectOption('low');
 await saveStock('plush');
@@ -351,7 +351,7 @@ const plushCard=page.locator('.wh-stock').filter({hasText:'Плюш Минки'}
 await plushCard.getByText('К закупке',{exact:true}).waitFor();
 plushBalance.stock_level='high';
 await page.getByRole('button',{name:'Обновить данные'}).click();
-await plushCard.getByRole('button',{name:/Не надо заказывать/}).waitFor();
+await plushCard.getByRole('button',{name:/Ещё есть/}).waitFor();
 assert.equal(await plushCard.getByText('К закупке',{exact:true}).count(),0);
 
 assert.deepEqual(errors,[]);console.log('PASS mobile layout, material form, explicit checks, partial inventory, persisted retry, master UI');await browser.close();

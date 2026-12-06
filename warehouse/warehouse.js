@@ -19,8 +19,8 @@ const printRanges={
  high:{range:'от 50 шт.',upper:Infinity}
 };
 const plushLevels={
- low:{label:'Надо заказать',range:'хватит на 1–2 игрушки или меньше'},
- high:{label:'Не надо заказывать',range:'хватит на 5+ игрушек'}
+ low:{label:'Надо заказать',range:'хватит меньше чем на 5 зайчиков'},
+ high:{label:'Ещё есть',range:'хватит на 5+ зайчиков'}
 };
 function belowMinimum(balance,minimum,unit,scale){
  if(scale==='plush'&&balance.stock_level)return balance.stock_level==='low';
