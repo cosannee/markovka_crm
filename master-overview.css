@@ -30,6 +30,10 @@
 .mw-shipping details[open]>summary::after{transform:rotate(225deg);top:9px}
 .mw-shipping-title{display:block;font-weight:600;font-size:13px}
 .mw-shipping-count{display:block;color:var(--accent);font-size:23px;font-weight:500}
+.mw-shipping-waiting{grid-column:1/-1;border-top:1px solid var(--divider);padding-top:8px}
+.mw-shipping-waiting>summary{display:flex;align-items:baseline;align-content:center;flex-wrap:wrap;gap:2px 8px}
+.mw-shipping-waiting .mw-shipping-count{font-size:13px;font-weight:600}
+.mw-shipping-waiting>summary small{flex-basis:100%;color:var(--red-ink)}
 .mw-shipping-orders{list-style:none;margin:6px 0 0;padding:0}
 .mw-shipping-orders button{display:block;width:100%;min-height:44px;border:0;border-top:1px solid var(--divider);padding:5px 0;background:none;color:var(--accent);text-align:left;font:inherit;overflow-wrap:anywhere;cursor:pointer}
 .mw-shipping-orders button:hover{text-decoration:underline}

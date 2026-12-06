@@ -74,7 +74,25 @@ try{
  await weekPlan.locator('summary').click();
  await openWeek.waitFor();
  await page.getByText(/Последнее внесение · 3 дек./).waitFor();
- assert.equal(await page.locator('.mw-shipping-count').allTextContents().then(x=>x.join(',')),'1,0');
+ assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','0','0']);
+ await page.evaluate(()=>{
+  orders.push(
+   {id:'wait',num:'СВ-103',master:'Света',status:'ready',closed:false,hasWaybill:true,items:[{count:1,toyType:'Зайка'}]},
+   {id:'other-wait',num:'ВК-104',master:'Вика',status:'ready',closed:false,items:[{count:1,toyType:'Зайка'}]}
+  );
+  renderTab('overview');
+ });
+ const awaiting=page.locator('.mw-shipping-waiting');
+ await awaiting.getByText('Пока не упаковывать',{exact:true}).waitFor();
+ assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','0','1']);
+ await awaiting.locator('summary').click();
+ assert.equal(await awaiting.getByRole('button',{name:/ВК-104/}).count(),0);
+ await awaiting.getByRole('button',{name:'СВ-103 Зайка'}).click();
+ await page.locator('#c-wait').waitFor();
+ await page.evaluate(()=>{
+  orders=orders.filter(o=>!['wait','other-wait'].includes(o.id));
+  renderTab('overview');
+ });
  const packing=page.locator('.mw-shipping details').filter({hasText:'К упаковке'});
  const packingOrder=packing.getByRole('button',{name:'СВ-102 Мишка'});
  assert.equal(await packingOrder.isVisible(),false);
@@ -179,7 +197,7 @@ try{
  await page.getByRole('heading',{name:'Доброй ночи, Даша!'}).waitFor();
  assert.match(await page.locator('.daily-greeting time').textContent(),/суббота, 5 декабря 2026/);
  assert.deepEqual(await page.locator('#tabs-bar .tab:visible > span:last-child').allTextContents(),['Обзор','Заказы','Неделя','Ещё']);
- assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','1']);
+ assert.deepEqual(await page.locator('.mw-shipping-count').allTextContents(),['1','1','0']);
  const shipping=page.locator('.mw-shipping details').filter({hasText:'К отправке'});
  await shipping.locator('summary').click();
  await shipping.getByRole('button',{name:'Д-202 Зайка'}).waitFor();

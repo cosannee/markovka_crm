@@ -23,12 +23,14 @@ assert.equal(data.stages.find(s=>s.key==='check').count,1);
 const shipments=[
  order('a','ready',{closed:true,qty:2}),order('b','ready',{closed:true,hasWaybill:true}),
  order('c','planned',{closed:true,sdekNum:'X'}),order('d','ready',{closed:false,sdekNum:'X'}),
- order('e','sent',{closed:true,sdekNum:'Y'}),order('f','work',{closed:true}),
- order('g','ready',{master:'Даша',closed:true}),order('h','planned',{closed:true,sdekPreviousStatus:'work'})
+ order('e','sent',{closed:false,sdekNum:'Y'}),order('f','work',{closed:false}),
+ order('g','ready',{master:'Даша',closed:false}),order('h','planned',{closed:false,sdekPreviousStatus:'work'}),
+ order('i','ready',{closed:false,prepaid:500}),order('j','archived',{closed:false,prevStatus:'ready'})
 ];
 const shipmentGroups=shipmentOrders(shipments,'Света',o=>o.sdekPreviousStatus!=='work',o=>o.closed,o=>o.hasWaybill||o.sdekNum);
 assert.deepEqual(shipmentGroups.packing.map(o=>o.id),['a']);
 assert.deepEqual(shipmentGroups.shipping.map(o=>o.id),['b','c']);
+assert.deepEqual(shipmentGroups.awaitingPayment.map(o=>o.id),['d','i']);
 const stock={people:[{id:'p1',name:'Света'}],warehouses:[{id:'w1',owner_id:'p1'},{id:'w2',owner_id:'p2'}],
  balances:[{warehouse_id:'w1',checked_at:'2026-12-01T10:00:00Z'},{warehouse_id:'w2',checked_at:'2026-12-03T10:00:00Z'}]};
 assert.equal(lastWarehouseEntry(stock,'p1'),Date.parse('2026-12-01T10:00:00Z'));
