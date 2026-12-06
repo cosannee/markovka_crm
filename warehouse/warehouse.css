@@ -219,3 +219,14 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-receipt-list small{color:var(--text3)}
 .wh-receipt-list .btn{flex:none}
 @media(max-width:420px){#warehouse-root .wh-tabs .btn{font-size:11px;white-space:normal;line-height:1.15}}
+.wh-arrival-toolbar{margin:8px 0}
+#warehouse-root .wh-arrival-toolbar .btn{color:var(--accent,#853d32);font-weight:650}
+.wh-arrival-dialog .wh-arrival-list{margin-top:8px}
+.wh-arrival-row{padding:7px 0;border-bottom:1px solid var(--border,#e8e4de)}
+.wh-arrival-row .wh-check{margin:0;min-height:44px}
+.wh-arrival-row .wh-check input{flex-shrink:0}
+.wh-arrival-row small{display:block;color:var(--text3,#6e7b74)}
+.wh-arrival-fields{padding:0 0 5px 25px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px 10px}
+.wh-arrival-fields label{margin:0}
+.wh-arrival-fields small,.wh-arrival-complete{grid-column:1/-1}
+.wh-arrival-dialog [hidden]{display:none}

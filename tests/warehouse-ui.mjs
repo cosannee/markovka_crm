@@ -354,4 +354,38 @@ await page.getByRole('button',{name:'Обновить данные'}).click();
 await plushCard.getByRole('button',{name:/Ещё есть/}).waitFor();
 assert.equal(await plushCard.getByText('К закупке',{exact:true}).count(),0);
 
+admin=false;
+d.stock_arrivals_supported=true;
+d.categories[0].name='Ткани одежда';
+const fabricBalance=d.balances.find(b=>b.material_id==='m1');
+fabricBalance.quantity=null;
+fabricBalance.stock_level='low';
+await page.getByRole('button',{name:'Обновить данные'}).click();
+await page.getByRole('button',{name:'Поступление',exact:true}).click();
+const arrival=page.getByRole('dialog',{name:'Поступление'});
+const fabricArrival=arrival.locator('[data-arrival-id=m1]');
+const printArrival=arrival.locator('[data-arrival-id=print]');
+await arrival.getByRole('searchbox').fill('муслин');
+await fabricArrival.getByRole('checkbox').check();
+const qty=fabricArrival.getByRole('textbox',{name:/Пришло/});
+await qty.fill('0,25');
+const grade=fabricArrival.getByRole('combobox');
+assert.deepEqual(await grade.locator('option').allTextContents(),['Выберите оценку','Мало · от 0,5 м, меньше 1 м','Нормально · от 1 до 2 м']);
+await qty.fill('0,5');
+await fabricArrival.getByText('Станет: Нормально · от 1 до 2 м').waitFor();
+await arrival.getByRole('searchbox').clear();
+await printArrival.getByRole('checkbox').check();
+await printArrival.getByRole('textbox',{name:/Пришло/}).fill('10');
+fail='stock_arrival';
+await arrival.getByRole('button',{name:'Сохранить',exact:true}).click();
+await arrival.getByRole('button',{name:'Повторить сохранение'}).waitFor();
+const arrivalRequest=calls.at(-1);
+assert.deepEqual(arrivalRequest.p_payload.items.map(item=>[item.material_id,item.received_quantity,item.stock_level]),[
+ ['m1',0.5,'normal'],['print',10,undefined]
+]);
+fail='';
+await arrival.getByRole('button',{name:'Повторить сохранение'}).click();
+await feedback.getByText('Поступление сохранено',{exact:true}).waitFor();
+assert.deepEqual(calls.at(-1),arrivalRequest);
+
 assert.deepEqual(errors,[]);console.log('PASS mobile layout, material form, explicit checks, partial inventory, persisted retry, master UI');await browser.close();

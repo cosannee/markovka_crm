@@ -235,6 +235,43 @@ await test('plush accepts the two purchase assessments and preserves previously 
  assert.equal((await read()).balances.find(b=>b.material_id===plush).stock_level,'high');
  await db.exec('reset role');
 });
+await test('master receives a batch on their own warehouse once, with audited balances and purchase closure',async()=>{
+ const migration=fs.readFileSync(new URL('../warehouse/010-stock-arrivals.sql',import.meta.url),'utf8');
+ await db.exec(migration);await db.exec(migration);
+ await user(manager);
+ const catalog=await read();
+ const fabric=catalog.materials.find(m=>m.name==='Муслин');
+ const exact=catalog.balances.find(b=>b.warehouse_id===w.id&&b.material_id===material2);
+ const previous=catalog.balances.find(b=>b.warehouse_id===w.id&&b.material_id===fabric.id);
+ const foreign=catalog.warehouses.find(store=>store.id!==w.id);
+ await cmd({op:'correct',warehouse_id:w.id,reason:'Сверка ткани',items:[{...line(fabric.id,undefined,previous.version),stock_level:'low'}]});
+ await cmd({op:'purchase_ordered',warehouse_id:w.id,material_id:fabric.id,ordered_at:null});
+ const order=(await read()).purchases.find(p=>p.warehouse_id===w.id&&p.material_id===fabric.id);
+ await user(master);
+ assert.equal((await read()).stock_arrivals_supported,true);
+ const items=[
+  {...line(material2,undefined,exact.version),received_quantity:3},
+  {...line(fabric.id,undefined,previous.version+1),received_quantity:0.5,stock_level:'normal',ordered_at:order.ordered_at}
+ ];
+ const batch={op:'stock_arrival',warehouse_id:w.id,items};
+ await assert.rejects(cmd({...batch,warehouse_id:foreign.id}),/Нет доступа/);
+ await assert.rejects(cmd({...batch,items:[items[0],items[0]]}),/один раз/);
+ await assert.rejects(cmd({...batch,items:[items[0],{...items[1],version:0}]}),/изменились/);
+ assert.equal((await read()).balances.find(b=>b.material_id===material2).quantity,exact.quantity);
+ const key=crypto.randomUUID();
+ const saved=await cmd(batch,key);
+ assert.deepEqual(await cmd(batch,key),saved);
+ await assert.rejects(cmd(batch),/изменились/);
+ const stock=await read();
+ const result=stock.balances.find(b=>b.material_id===fabric.id);
+ assert.equal(result.stock_level,'normal');
+ assert.equal(result.quantity,null);
+ assert.equal(stock.balances.find(b=>b.material_id===material2).quantity,exact.quantity+3);
+ assert.equal(stock.purchases.find(p=>p.material_id===fabric.id).received_at,result.checked_at);
+ assert.deepEqual(stock.history.filter(e=>e.action==='stock_arrival').map(e=>e.after_value.received_quantity),[0.5,3]);
+ assert.equal(stock.sessions.length,catalog.sessions.filter(s=>s.warehouse_id===w.id).length);
+ await db.exec('reset role');
+});
 await test('migration refuses an existing warehouse',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/уже существует/);await db.exec('rollback');});
 await db.exec('alter schema crm_stock rename to stock_test_existing;alter table storage.objects disable row level security');
 await test('migration refuses unprotected photo storage',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/RLS storage.objects/);await db.exec('rollback');});
