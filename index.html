@@ -614,6 +614,14 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .order-passport-grid b.is-empty{color:var(--text3)}
 .order-fabric-value{display:flex;align-items:center}
 .order-fabric-code{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.rehome-list{display:grid;gap:6px;margin:12px 0}
+.rehome-card{padding:12px 14px;display:grid;gap:5px;overflow-wrap:anywhere}
+.rehome-card+.rehome-card{margin-top:0}
+.rehome-card small,.rehome-section details>summary{color:var(--text3)}
+.rehome-card p{margin:0;white-space:pre-wrap}
+.rehome-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.rehome-section details>summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+.rehome-form{max-width:460px;margin:5px 0 12px}
 .order-fabric-details{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;min-width:0}
 .order-fabric-stock{font-size:11px;font-weight:400;color:var(--text3)}
 .clothing-stock-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#868680}
@@ -750,6 +758,7 @@ function canChangeOrderStatus(o,status){
   if(!o||!STATUSES[status]||isPreviewMode)return false;
   if(role==='master')return o.master===masterName&&(status===o.status||masterNextStatuses(o).indexOf(status)>=0);
   if(!canManageOrders())return false;
+  if(isRehomeOrder(o))return status==='archived';
   return status!=='planned'||o.status==='planned'||role==='manager';
 }
 function orderStatusOptions(current){return PICKABLE_STATUSES.filter(function(k){return k!=='planned'||role==='manager'||current==='planned';});}
@@ -2076,6 +2085,7 @@ const APP_NAV_ICONS={
   };
 APP_NAV_ICONS.warehouse='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 12 3l9 6v11H3z"/><path d="M7 20v-8h10v8M7 15h10m-10 3h10"/></svg>';
 APP_NAV_ICONS.fabrics=APP_NAV_ICONS.calendar;
+APP_NAV_ICONS.rehome=APP_NAV_ICONS.list;
 APP_NAV_ICONS.sdek=APP_NAV_ICONS.bank;
 APP_NAV_ICONS.overview='<span class="overview-monogram" aria-hidden="true">М</span>';
 APP_NAV_ICONS['daily-letters']=APP_NAV_ICONS.todos;
@@ -2092,6 +2102,7 @@ function appNavItems(){
       // не нужен ни Даше, ни Александре.
       ...((role==='director'||role==='manager')?[{id:'week',label:'Моя неделя'}]:[]),
       ...(canEdit?[{id:'add',label:'Добавить'}]:[]),
+      ...(canManageOrders()?[{id:'rehome',label:'Найти новых родителей'}]:[]),
       ...(canEdit?[{id:'overview',label:'Обзор'}]:[]),
       // Банк доступен только Александре (manager) и Дарье (director) — Свете раздел не показывается
       ...(role==='manager'?[{id:'payments',label:'Выплаты'},{id:'bank',label:'Банк'},{id:'stats',label:'Финансы'},{id:'analytics',label:'Аналитика'}]:[]),
@@ -2104,6 +2115,7 @@ function appNavItems(){
 }
 function appPrimaryIds(){return role==='master'?['overview','master','week']:role==='director'?['overview','list','week']:['overview','list','payments'];}
 function appNavCount(id){
+  if(id==='rehome')return rehomeEntries().filter(function(row){return !row.found;}).length;
   if(id==='sdek')return role==='manager'?sdekQueueOrders().filter(function(o){return !hasSdekNumber(o);}).length:sdekExportList().length;
   if(id==='todos')return unreadTaskCount();
   if(id==='list'||id==='master')return unreadOrderCount();
@@ -2151,7 +2163,7 @@ function renderTabs(){
 }
 function tplMore(){
   const primary=appPrimaryIds();
-  const descriptions={'daily-letters':'Коллекции, синхронные пары и предпросмотр',finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:role==='director'?'Выручка, заработок и остаток за неделю':'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
+  const descriptions={rehome:'Заказы вне плана и свободные малыши','daily-letters':'Коллекции, синхронные пары и предпросмотр',finance:'Начисления и выплаты',warehouse:'Материалы, остатки и инвентаризация',overview:'Заказы, оплата и отправка — что требует внимания',payments:'Выплаты по заказам и сотрудникам',add:'Создать заказ и назначить мастера',bank:'Счета, доходы и расходы',stats:role==='director'?'Выручка, заработок и остаток за неделю':'Расчёты, ставки и план недели',analytics:'Итоги и прибыль за период',sdek:(role==='manager'||role==='director')?'Оформление накладных и отправка':'Заказы, готовые к отправке',todos:'Переписка и задачи',fabrics:'Образцы тканей №1–16'};
   const name=document.getElementById('h-user-name').textContent||masterName||(role==='director'?DIRECTOR_MASTER:'');
   const label=document.getElementById('h-role-lbl').textContent||'';
   let html='<div class="more-profile"><span class="person-avatar">'+uiText(name.slice(0,1))+'</span><div><div class="more-profile-name">'+uiText(name)+'</div><div class="more-profile-role">'+uiText(label)+(isPreviewMode?' · просмотр':'')+'</div></div></div>';
@@ -2250,6 +2262,7 @@ function updateSearch(val){
 }
 
 function renderTab(t){
+  if(t==='rehome'&&!canManageOrders())t='overview';
   if(t==='warehouse'&&role==='director')t='overview';
   if(t==='daily-letters'&&(role!=='manager'||isPreviewMode))t='overview';
   if(t==='overview'&&!canSeeOverview()&&role!=='master')t='list';
@@ -2277,6 +2290,7 @@ function renderTab(t){
   else if(t==='cal-master')m.innerHTML=tplCalendar(true);
   else if(t==='week')m.innerHTML=tplMyWeek(role==='director'?DIRECTOR_MASTER:masterName);
   else if(t==='add')m.innerHTML=tplAdd();
+  else if(t==='rehome')m.innerHTML=tplRehome();
   else if(t==='stats')m.innerHTML=role==='director'?tplDirectorWeekMoney():tplStats();
   else if(t==='finance'&&(role==='manager'||role==='director'))m.innerHTML=role==='director'?tplDirectorWeekMoney():tplStats();
   else if(t==='payments')m.innerHTML=tplPayments();
@@ -2332,7 +2346,7 @@ function getFilteredOrders(){
     // Поиск показывает всё. Без поиска: обычный режим скрывает архив, режим архива показывает только архив.
     if(!hasSearch){
       if(!showArchive&&isArchived)return false;
-      if(showArchive&&!isArchived)return false;
+      if(showArchive&&(!isArchived||isRehomeOrder(o)))return false;
     }
     if(fStatus!=='all'&&o.status!==fStatus)return false;
     if(fUrgent&&!o.urgent)return false;
@@ -2394,7 +2408,7 @@ function tplList(){
   var monthLabel=fMonth==='all'?'Месяц':moLbl(fMonth);
   var masterLabel=fMaster==='all'?'Мастер':fMaster;
   var sortLabels={date:'Сначала новые',date_asc:'Сначала старые',deadline:'Срок',margin:'Маржа'};
-  var archCnt=orders.filter(function(o){return o.status==='archived';}).length;
+  var archCnt=orders.filter(function(o){return o.status==='archived'&&!isRehomeOrder(o);}).length;
 
   var html='';
   // В архиве путь назад должен быть виден сразу, а не после всего списка
@@ -2716,7 +2730,7 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
 }
 
 function orderCard(o,workload){
-  var st=STATUSES[o.status]||STATUSES.new;
+  var st=isRehomeOrder(o)?{label:'Ищем новых родителей',cls:'b-gray'}:STATUSES[o.status]||STATUSES.new;
   var oTotal=orderTotal(o);
   var paid=oTotal>0&&(o.prepaid||0)>=oTotal;
   var canFinance=role==='manager'||role==='director';
@@ -2884,7 +2898,7 @@ function orderCard(o,workload){
     +'<select class="st-select" data-oid="'+o.id+'" onchange="setStatus(this.dataset.oid,this.value)">';
   (o.status==='archived'?['archived']:orderStatusOptions(o.status)).forEach(function(k){
     var lock=shipBlocked(o,k)||!canChangeOrderStatus(o,k);
-    html+='<option value="'+k+'"'+(o.status===k?' selected':'')+(lock?' disabled':'')+'>'+STATUSES[k].label+(lock?' — недоступно':'')+'</option>';
+    html+='<option value="'+k+'"'+(o.status===k?' selected':'')+(lock?' disabled':'')+'>'+(isRehomeOrder(o)?'Ищем новых родителей':STATUSES[k].label)+(lock?' — недоступно':'')+'</option>';
   });
   html+='</select></div>';
   // Дата закрытия — можно поправить задним числом (чтобы заказ попал в нужную неделю аналитики)
@@ -2899,11 +2913,12 @@ function orderCard(o,workload){
     if(closed)
       html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="reopenOrder(this.dataset.oid)">Открыть</button>';
     html+='<button class="btn btn-sm btn-secondary" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="openEdit(this.dataset.oid)">Изменить</button>';
+    if(canMoveToRehome(o))html+='<button type="button" class="btn btn-sm btn-ghost" style="margin-top:14px" data-oid="'+uiText(o.id)+'" onclick="moveToRehome(this.dataset.oid,this)">Найти новых родителей</button>';
     if(o.status==='archived')
-      html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="unarchiveOrder(this.dataset.oid)">Вернуть из архива</button>';
+      html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="unarchiveOrder(this.dataset.oid,this)">'+(isRehomeOrder(o)?'Вернуть в план':'Вернуть из архива')+'</button>';
     // Ручной перенос «В архив» — на компактном виде карточки (см. orderCard).
     // Финансовая история должна оставаться связанной с заказом, поэтому её нельзя удалить.
-    if(!hasOrderFinanceHistory(o))html+='<button style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;margin-top:14px;margin-left:auto" data-oid="'+o.id+'" onclick="delOrder(this.dataset.oid)">Удалить</button>';
+    if(!isRehomeOrder(o)&&!hasOrderFinanceHistory(o))html+='<button style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;margin-top:14px;margin-left:auto" data-oid="'+o.id+'" onclick="delOrder(this.dataset.oid)">Удалить</button>';
   }
   html+='</div>';
 
@@ -3019,15 +3034,105 @@ async function archiveOrder(id){
   renderTab(tab);
   toast('Заказ '+o.num+' в архиве');
 }
-async function unarchiveOrder(id){
+function isRehomeOrder(o){return o.status==='archived'&&!!o.rehome;}
+function canMoveToRehome(o){
+  if(!['new','nextweek','work','ready'].includes(o.status)||isClosed(o))return false;
+  var total=orderTotal(o);
+  return !(total>0&&Number(o.prepaid)>=total);
+}
+function rehomeEntries(){
+  var linked=orders.filter(isRehomeOrder).map(function(o){
+    return {id:o.id,order:o,at:o.rehome.at,found:!!o.rehome.foundAt};
+  });
+  return linked.concat(tasks.filter(function(t){return t.kind==='rehome_baby';}).map(function(t){
+    return {id:t.id,baby:t,at:t.created,found:!!t.done};
+  })).sort(function(a,b){return b.at-a.at;});
+}
+function rehomeMeasurements(item){
+  var height=Number(item.heightCm),weight=Number(item.weightG);
+  return [height>0?height.toLocaleString('ru-RU',{useGrouping:false})+' см':'',
+    weight>0?weight.toLocaleString('ru-RU',{useGrouping:false})+' г':''].filter(Boolean).join(' · ');
+}
+function rehomeCard(row){
+  var o=row.order,baby=row.baby;
+  var title=o?(o.num||'Заказ')+' · '+orderToyLabel(o):(baby.text||'Малыш');
+  var measurements=o?getItems(o).map(rehomeMeasurements).filter(Boolean).join(' / '):rehomeMeasurements(baby);
+  var meta=[measurements,o&&o.master||'',overviewDate(row.at)].filter(Boolean).join(' · ');
+  var id=' data-id="'+uiText(row.id)+'"';
+  return '<article class="card rehome-card"><strong>'+uiText(title)+'</strong><small>'+uiText(meta)+'</small>'
+    +(baby?.comment?'<p>'+uiText(baby.comment)+'</p>':'')+'<div class="rehome-actions">'
+    +(o?'<button type="button" class="btn btn-sm btn-secondary"'+id+' onclick="jumpTo(this.dataset.id)">Открыть заказ</button>':'')
+    +'<button type="button" class="btn btn-sm btn-secondary"'+id+' onclick="setRehomeFound(this.dataset.id,'+!!o+','+!row.found+',this)">'+(row.found?'Снова ищем':'Родители найдены')+'</button>'
+    +(o?'<button type="button" class="btn btn-sm btn-ghost"'+id+' onclick="unarchiveOrder(this.dataset.id,this)">Вернуть в план</button>':'')
+    +'</div></article>';
+}
+function tplRehome(){
+  var rows=rehomeEntries(),active=rows.filter(function(row){return !row.found;}),found=rows.filter(function(row){return row.found;});
+  var candidates=orders.filter(canMoveToRehome).sort(function(a,b){return b.created-a.created;});
+  var options=candidates.map(function(o){
+    return '<option value="'+uiText(o.id)+'">'+uiText([o.num||'Заказ',orderToyLabel(o),o.master].filter(Boolean).join(' · '))+'</option>';
+  }).join('');
+  return '<section class="rehome-section" aria-label="Поиск новых родителей">'
+    +'<details><summary>Перенести заказ из плана</summary>'
+    +(options?'<form class="rehome-form" onsubmit="event.preventDefault();moveToRehome(this.elements.order.value,event.submitter)"><div class="fg"><label for="rehome-order">Заказ</label><select required name="order" id="rehome-order"><option value="">Выбрать заказ</option>'+options+'</select></div>'
+      +'<button class="btn btn-primary" type="submit">Перенести</button></form>':'<p class="mw-muted">Нет заказов для переноса.</p>')+'</details>'
+    +'<details><summary>Добавить малыша по росту и весу</summary><form class="rehome-form" onsubmit="event.preventDefault();saveRehomeBaby(this,event.submitter)">'
+    +'<div class="form-grid"><div class="fg"><label>Рост, см<input name="heightCm" type="number" step="0.1" min="0.1" inputmode="decimal" required></label></div>'
+    +'<div class="fg"><label>Вес, г<input name="weightG" type="number" step="1" min="1" inputmode="numeric" required></label></div>'
+    +'<div class="fg span2"><label>Комментарий<input name="comment" maxlength="400" placeholder="Например, мишка бежевый"></label></div></div>'
+    +'<button class="btn btn-primary" type="submit">Добавить малыша</button></form></details>'
+    +(active.length?'<div class="rehome-list">'+active.map(rehomeCard).join('')+'</div>':'<p class="mw-muted">Пока никто не ищет новых родителей.</p>')
+    +(found.length?'<details><summary>Родители найдены · '+found.length+'</summary><div class="rehome-list">'+found.map(rehomeCard).join('')+'</div></details>':'')+'</section>';
+}
+async function moveToRehome(id,btn){
+  if(!canManageOrders())return;
+  var o=orders.find(function(row){return row.id===id;});
+  if(!o||!canMoveToRehome(o)){toast('Этот заказ уже оплачен, перенесён или не входит в план');return;}
+  if(!confirm('Перенести '+(o.num||'заказ')+' в раздел «Найти новых родителей»? Заказ уйдёт из плана. Карточка и оплаты сохранятся.'))return;
+  if(btn)btn.disabled=true;
+  var sourceTab=tab;
+  o.prevStatus=o.status;
+  o.status='archived';
+  o.rehome={at:Date.now(),by:myTaskName()};
+  var ok=await saveOrders(orders);
+  if(!canManageOrders())return;
+  if(tab===sourceTab)renderTab('rehome');
+  toast(ok?'Заказ перенесён из плана':'Перенос сохранён на устройстве. Проверьте синхронизацию.');
+}
+async function saveRehomeBaby(form,btn){
+  if(!canManageOrders()||!form.reportValidity())return;
+  var heightCm=form.elements.heightCm.valueAsNumber,weightG=form.elements.weightG.valueAsNumber;
+  if(!Number.isFinite(heightCm)||heightCm<=0||!Number.isSafeInteger(weightG)||weightG<=0)return;
+  if(btn)btn.disabled=true;
+  tasks.push({id:uid(),kind:'rehome_baby',from:myTaskName(),to:'all',text:'Малыш',heightCm:heightCm,weightG:weightG,comment:form.elements.comment.value.trim(),done:false,created:Date.now()});
+  var ok=await saveTasks(tasks);
+  if(tab==='rehome')renderTab(tab);
+  toast(ok?'Малыш добавлен':'Запись сохранена на устройстве. Проверьте синхронизацию.');
+}
+async function setRehomeFound(id,linked,found,btn){
+  if(!canManageOrders())return;
+  var row=linked?orders.find(function(o){return o.id===id&&isRehomeOrder(o);})
+    :tasks.find(function(t){return t.id===id&&t.kind==='rehome_baby';});
+  if(!row)return;
+  if(btn)btn.disabled=true;
+  if(linked)row.rehome={...row.rehome,foundAt:found?Date.now():null};
+  else row.done=found;
+  var ok=await (linked?saveOrders(orders):saveTasks(tasks));
+  if(tab==='rehome')renderTab(tab);
+  toast(ok?(found?'Отмечено: родители найдены':'Малыш снова в поиске'):'Изменение сохранено на устройстве. Проверьте синхронизацию.');
+}
+async function unarchiveOrder(id,btn){
   if(!canManageOrders()){toast('Назначение и планирование заказов доступны руководству');return;}
   var o=orders.find(function(x){return x.id===id;});
-  if(!o)return;
+  if(!o||o.status!=='archived')return;
+  var rehome=isRehomeOrder(o);
+  if(btn)btn.disabled=true;
   o.status=(o.prevStatus&&STATUSES[o.prevStatus]&&o.prevStatus!=='archived')?o.prevStatus:'done';
   delete o.prevStatus;
-  await saveOrders(orders);
+  if(rehome)delete o.rehome;
+  var ok=await saveOrders(orders);
   renderTab(tab);
-  toast('Заказ '+o.num+' возвращён: '+STATUSES[o.status].label);
+  toast(ok?'Заказ '+o.num+' возвращён: '+STATUSES[o.status].label:'Изменение сохранено на устройстве. Проверьте синхронизацию.');
 }
 async function markSdek(id){
   const o=orders.find(function(x){return x.id===id;});
@@ -4171,7 +4276,7 @@ function openEdit(id){
   if(o.master&&masOptsList.indexOf(o.master)<0)masOptsList=masOptsList.concat([o.master]);
   var weekLabels=o.status==='nextweek'?nextWeekAssignmentLabels():null;
   let masOpts=masOptsList.map(function(m){return'<option value="'+uiText(m)+'"'+(o.master===m?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('');
-  let stOpts=orderStatusOptions(o.status).filter(function(k){return k!=='archived'||o.status==='archived';}).map(function(k){return'<option value="'+k+'"'+(o.status===k?' selected':'')+'>'+STATUSES[k].label+'</option>';}).join('');
+  let stOpts=isRehomeOrder(o)?'<option value="archived">Ищем новых родителей</option>':orderStatusOptions(o.status).map(function(k){return'<option value="'+k+'"'+(o.status===k?' selected':'')+'>'+STATUSES[k].label+'</option>';}).join('');
   var itemsHtml=getItems(o).map(function(it){return itemBlockHtml(it,o.master);}).join('');
   el.innerHTML='<div class="modal">'
     +'<div class="modal-title">Редактировать '+o.num+'</div>'
@@ -5471,7 +5576,7 @@ function postNeedFor(m){
 function readyDate(o,from){
   if(o.readyAt)return o.readyAt;
   if(o.closedAt)return o.closedAt;
-  if(o.status==='ready'||o.status==='planned')return from;
+  if(o.status==='ready'||o.status==='planned'||(isRehomeOrder(o)&&['ready','planned'].includes(o.prevStatus)))return from;
   return o.created;
 }
 // Запоминаем момент, когда заказ впервые стал «Готов» или дальше
@@ -6362,7 +6467,7 @@ function tplTasks(){
   const me=myTaskName();
   const visible=tasks.filter(function(t){
     if(t.kind==='extra_work')return false;
-    if(t.kind==='capacity_plan')return false;
+    if(t.kind==='capacity_plan'||t.kind==='rehome_baby')return false;
     if(t.to===me) return true; // личные видны только мне
     return role!=='master'; // остальное видят только Саша/Даша
   });
@@ -6436,7 +6541,7 @@ function unreadTaskCount(){
   var me=myTaskName();
   var seen=0;try{seen=parseInt(crmStorage.getItem('tasks_seen_'+me))||0;}catch(e){}
   return tasks.filter(function(t){
-    if(t.kind==='capacity_plan'||t.kind==='extra_work')return false;
+    if(t.kind==='capacity_plan'||t.kind==='extra_work'||t.kind==='rehome_baby')return false;
     if(t.done||t.from===me)return false;
     var forMe=t.to===me||(t.to==='all'&&role!=='master');
     return forMe&&(t.created>seen);

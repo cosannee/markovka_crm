@@ -442,5 +442,56 @@ try{
   ClothingFabric.read('Н10')
  ]);
  assert.deepEqual(parseClothes.map(({coverall,collar})=>[coverall,collar]),[['Н4','Н11'],['Н6',''],['','Н7'],['','']]);
+ await page.evaluate(()=>{
+  closeModal();
+  role=realRole='manager';masterName='Александра';crmProfile={...crmProfile,role};
+  orders=[
+   {id:'reh-1',num:'Р-301',master:'Света',status:'ready',created:Date.now(),prepaid:500,items:[{toyType:'Мишка',count:1,price:2000,heightCm:32,weightG:660}]},
+   {id:'reh-paid',num:'Р-302',master:'Света',status:'ready',created:Date.now(),prepaid:2000,items:[{toyType:'Зайка',count:1,price:2000}]}
+  ];
+  tasks=[];saveOrders=async()=>true;saveTasks=async()=>true;fStatus='all';showArchive=false;search='';
+  renderTab('list');
+ });
+ assert.equal(await page.locator('#c-reh-paid').getByRole('button',{name:'Найти новых родителей'}).count(),0);
+ await page.locator('#c-reh-1 [data-toggle-id="reh-1"]').first().click();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#c-reh-1').getByRole('button',{name:'Найти новых родителей'}).click();
+ const rehome=page.getByRole('region',{name:'Поиск новых родителей'});
+ const linked=rehome.locator('.rehome-card').filter({hasText:'Р-301'});
+ await linked.getByText('Р-301 · Мишка',{exact:true}).waitFor();
+ assert.match(await linked.textContent(),/32 см · 660 г/);
+ assert.deepEqual(await page.evaluate(()=>[orders[0].status,orders[0].prevStatus,orders[0].prepaid,payoutReadyStatus(orders[0]),dashboardData(orders).active.map(o=>o.id)]),['archived','ready',500,true,['reh-paid']]);
+ await rehome.getByText('Добавить малыша по росту и весу',{exact:true}).click();
+ await rehome.getByLabel('Рост, см').fill('37.5');
+ await rehome.getByLabel('Вес, г').fill('800');
+ await rehome.getByLabel('Комментарий').fill('Мишка бежевый');
+ await rehome.getByRole('button',{name:'Добавить малыша',exact:true}).click();
+ await rehome.getByText(/37,5 см · 800 г/).waitFor();
+ assert.equal(await page.evaluate(()=>orders.length),2,'standalone entries stay out of orders');
+ await page.evaluate(()=>{role=realRole='director';masterName='Даша';crmProfile={...crmProfile,role};renderTab('more');});
+ await page.getByRole('button',{name:/Найти новых родителей/}).click();
+ await rehome.getByText('Мишка бежевый',{exact:true}).waitFor();
+ const baby=rehome.locator('.rehome-card').filter({hasText:'Мишка бежевый'});
+ await baby.getByRole('button',{name:'Родители найдены',exact:true}).click();
+ await rehome.getByText('Родители найдены · 1',{exact:true}).click();
+ await baby.getByText('Снова ищем',{exact:true}).waitFor();
+ await linked.getByRole('button',{name:'Открыть заказ',exact:true}).click();
+ await page.locator('#c-reh-1').getByRole('button',{name:/Ищем новых родителей/}).waitFor();
+ await page.evaluate(()=>openEdit('reh-1'));
+ assert.equal(await page.locator('#est').inputValue(),'archived');
+ await page.evaluate(()=>{closeModal();renderTab('rehome');});
+ await linked.getByRole('button',{name:'Вернуть в план',exact:true}).click();
+ await linked.waitFor({state:'detached'});
+ assert.deepEqual(await page.evaluate(()=>[orders[0].status,orders[0].rehome,orders[0].prepaid]),['ready',undefined,500]);
+ await rehome.getByText('Перенести заказ из плана',{exact:true}).click();
+ await rehome.getByLabel('Заказ',{exact:true}).selectOption('reh-1');
+ page.once('dialog',dialog=>dialog.accept());
+ await rehome.getByRole('button',{name:'Перенести',exact:true}).click();
+ await linked.waitFor();
+ assert.equal(await page.evaluate(()=>orders[0].rehome.by),'Даша');
+
+ await page.evaluate(()=>{role=realRole='master';masterName='Света';crmProfile={...crmProfile,role};renderTab('rehome');});
+ assert.equal(await rehome.count(),0);
+ assert.equal(await page.evaluate(()=>appNavItems().some(item=>item.id==='rehome')),false);
  console.log('PASS clothing fields, warehouse colours, plain navigation and weekly overview');
 }finally{await browser.close();}
