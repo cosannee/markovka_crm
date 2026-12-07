@@ -7791,8 +7791,8 @@ function extraWorkTasks(master,orderId){
 function extraWorkManagerPanel(){
  if(!canSeeBank())return '';
  var open=extraWorkTasks().filter(function(t){return !t.done;});
- var html='<details class="fin-person" style="margin-bottom:14px"><summary><span class="fin-avatar">+</span><span class="fin-person-name"><b>Доп. работа</b><small>Задания мастерам и отдельные выплаты</small></span><strong>'+open.length+'</strong><span>⌄</span></summary><div class="fin-person-body">'
-  +'<div class="form-grid"><div class="fg"><label for="xw-master">Мастер</label><select id="xw-master">'+USERS.filter(function(u){return u.role==='master';}).map(function(u){return '<option value="'+uiText(u.name)+'">'+uiText(u.name)+'</option>';}).join('')+'</select></div>'
+ var html='<details class="fin-person" style="margin-bottom:14px"><summary><span class="fin-avatar">+</span><span class="fin-person-name"><b>Доп. работа</b><small>Задания и отдельные выплаты</small></span><strong>'+open.length+'</strong><span>⌄</span></summary><div class="fin-person-body">'
+  +'<div class="form-grid"><div class="fg"><label for="xw-master">Исполнитель</label><select id="xw-master">'+USERS.filter(function(u){return u.role==='master'||u.role==='director';}).map(function(u){return '<option value="'+uiText(u.name)+'">'+uiText(u.name)+'</option>';}).join('')+'</select></div>'
   +'<div class="fg"><label for="xw-order-search">Связанный заказ · найдите по номеру или имени</label><input id="xw-order-search" type="search" autocomplete="off" placeholder="Например, И315 или фамилия клиента" oninput="searchExtraWorkOrders(this.value)"><input id="xw-order" type="hidden" value=""><div id="xw-order-selected" class="fin-note" style="display:none;margin:6px 0 0"></div><div id="xw-order-results" style="display:none;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:6px"></div></div>'
   +'<div class="fg span2"><label for="xw-text">Что нужно сделать</label><input id="xw-text" maxlength="180" placeholder="Например: пришить дополнительный декор"></div>'
   +'<div class="fg"><label for="xw-amount">Оплата, ₽</label><input id="xw-amount" type="number" min="1" step="1" inputmode="numeric" placeholder="0"></div>'
@@ -7826,7 +7826,7 @@ function clearExtraWorkOrder(){var id=document.getElementById('xw-order'),input=
 async function createExtraWork(){
  if(!canSeeBank()||isPreviewMode)return;
  var person=v('xw-master'),orderId=v('xw-order'),text=v('xw-text').trim(),amount=Math.round(Number(v('xw-amount'))),order=orders.find(function(o){return o.id===orderId;}),delivery=!!(document.getElementById('xw-delivery')&&document.getElementById('xw-delivery').checked);
- if(!person||!text||!Number.isFinite(amount)||amount<=0){toast('Укажите мастера, задачу и сумму');return;}
+ if(!person||!text||!Number.isFinite(amount)||amount<=0){toast('Укажите исполнителя, задачу и сумму');return;}
  if(delivery&&!order){toast('Для задания с доставкой выберите связанный заказ');return;}
  var row={id:uid(),kind:'extra_work',text:text,amount:amount,to:person,from:bankAuthor(),orderId:order?order.id:'',orderNum:order?order.num:'',delivery:delivery,done:false,created:Date.now()};
  var ok=await saveTasks(tasks.concat([row]));
