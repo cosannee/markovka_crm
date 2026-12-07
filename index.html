@@ -914,6 +914,7 @@ const VALID_SORTS=['date','date_asc','deadline','margin'];
 let expandedCards=new Set();
 let realRole=null,isPreviewMode=false;
 let fOpenOnly=false;   // фильтр списка: только незакрытые заказы
+let fNoClothes=false;
 let orders=[],tasks=[],finance=[];
 let cloudOrderCount=0;  // сколько заказов мы считаем в облаке (для стража массового стирания)
 
@@ -1748,7 +1749,7 @@ async function login(r,userName,userLabel,mName){
   document.getElementById('btn-switch-role').style.display=r==='manager'?'inline-flex':'none';
   document.getElementById('h-preview-badge').style.display='none';
   tab='overview';
-  fStatus='all';
+  fStatus='all';fNoClothes=false;
   // 1) Сначала показываем данные из локального кэша (быстрое открытие)
   const cached=readCache();
   initialDataPending=!(cached&&Array.isArray(cached.orders));
@@ -2065,7 +2066,7 @@ function switchPreview(r,name,label,mName){
     document.getElementById('h-preview-badge').textContent='просмотр';
   }
   tab='overview';
-  fStatus='all';
+  fStatus='all';fNoClothes=false;
   renderTabs();renderTab(tab);
 }
 
@@ -2333,11 +2334,21 @@ function renderTab(t){
 }
 
 function resetListFilters(){
-  fStatus='all';fUrgent=false;fOpenOnly=false;fMonth='all';fMaster='all';
+  fStatus='all';fUrgent=false;fOpenOnly=false;fMonth='all';fMaster='all';fNoClothes=false;
   listShown=LIST_PAGE_SIZE;
   renderTab('list');
 }
 function moLbl(m){if(!m)return'';const[y,mo]=m.split('-');return new Date(y,mo-1).toLocaleString('ru',{month:'long',year:'numeric'});}
+
+function orderNeedsClothes(o){
+  return getItems(o).some(function(it){
+    var clothing=ClothingFabric.read(it.clothes);
+    if(clothing.coverall||clothing.collar)return false;
+    var note=clothing.note.trim().toLowerCase().replace(/^одежда\s*[:=–—-]\s*/u,'').replace(/[.!?]+$/u,'').trim();
+    if(/^(?:без одежды|не нужна|не нужно|не надо|одежда не нужна|одежда не нужна совсем)$/u.test(note))return false;
+    return /^(?:[-–—]*|(?:ещ[её] )?не выбран[ао]?|не указан[ао]?|(?:выберем|выберу|выбрать|уточним|уточнить) позже|позже|уточняется)$/u.test(note);
+  });
+}
 
 function getFilteredOrders(){
   var hasSearch=!!search;
@@ -2353,6 +2364,7 @@ function getFilteredOrders(){
     if(fOpenOnly&&isClosed(o))return false;
     if(fMonth!=='all'&&o.month!==fMonth)return false;
     if(fMaster!=='all'&&o.master!==fMaster)return false;
+    if(fNoClothes&&!orderNeedsClothes(o))return false;
     if(hasSearch){var q=search.toLowerCase();if(!o.num.toLowerCase().includes(q)&&!(o.client||'').toLowerCase().includes(q)&&!(o.toys||'').toLowerCase().includes(q))return false;}
     return true;
   }).sort(function(a,b){
@@ -2467,8 +2479,10 @@ function tplList(){
   });
   html+='</div></div>';
 
+  html+='<button type="button" class="chip'+(fNoClothes?' active':'')+'" data-act="no-clothes" aria-pressed="'+fNoClothes+'">Без выбранной одежды</button>';
+
   // Сбросить все фильтры одним нажатием (сортировку и поиск не трогаем)
-  if(fStatus!=='all'||fUrgent||fOpenOnly||fMonth!=='all'||fMaster!=='all')
+  if(fStatus!=='all'||fUrgent||fOpenOnly||fMonth!=='all'||fMaster!=='all'||fNoClothes)
     html+='<button class="chip" style="color:var(--red-ink)" onclick="resetListFilters()">✕ Сбросить</button>';
 
   // Sort
@@ -3218,7 +3232,7 @@ function jumpTo(id){
   }
   // Поиск по номеру обходит старые фильтры и пагинацию: нужная карточка
   // открывается даже из сводки, СДЭК, финансов или далёкой страницы архива.
-  fStatus='all';fMonth='all';fMaster='all';fUrgent=false;fOpenOnly=false;
+  fStatus='all';fMonth='all';fMaster='all';fUrgent=false;fOpenOnly=false;fNoClothes=false;
   search=ord.num||'';listShown=ord.num?LIST_PAGE_SIZE:orders.length;
   showArchive=ord.status==='archived';
   expandedCards.add(id);
@@ -6672,6 +6686,7 @@ document.addEventListener('click',function(e){
     else if(act==='status'){fStatus=val;}
     else if(act==='month'){fMonth=val;}
     else if(act==='master'){fMaster=val;}
+    else if(act==='no-clothes'){fNoClothes=!fNoClothes;}
     else if(act==='sort'){fSort=val;}
     else if(act==='mstatus'){fStatus=val;closeAllDrops();renderTab('master');return;}
     else if(act==='mmonth'){fMonth=val;closeAllDrops();renderTab('master');return;}
