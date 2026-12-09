@@ -841,6 +841,7 @@ function assignableMasters(){return MASTERS.filter(function(m){return SELF_ASSIG
 const DIRECTOR_MASTER='Даша';
 // Кому уходит заказ с пометкой «мастер проекта» — правило для ИИ-разбора
 const PROJECT_MASTER='Света';
+const DEFAULT_ORDER_MASTER='Стажёр';
 // Условия мастера по имени. Неизвестное имя не должно молча считаться по чужой
 // ставке, поэтому фолбэк — самый распространённый вариант (свои материалы, аванс 30%).
 // Условия мастера из кода, без настроек
@@ -3992,7 +3993,7 @@ async function parseOrderWithAI(){
     +'  "prepaid": число или null,\n'
     +'  "urgent": true или false,\n'
     +'  "comment": "общие пожелания к заказу КРОМЕ одежды, вышивки и отправки СДЭК, или пустая строка",\n'
-    +'  "master": "'+assignableMasters().join(' или ')+' или пустая строка. ВАЖНО: если в тексте есть пометка «мастер проекта» (или «мастер: проект»), это ВСЕГДА означает заказ для '+PROJECT_MASTER+'",\n'
+    +'  "master": "'+assignableMasters().join(' или ')+'. Указывай мастера, только если он явно назначен в сообщении, иначе пустая строка. ВАЖНО: если в тексте есть пометка «мастер проекта» (или «мастер: проект»), это ВСЕГДА означает заказ для '+PROJECT_MASTER+'",\n'
     +'  "month": "месяц производства в формате YYYY-MM, определи из текста (к августу = '+currentYearMonth+'-08, в сентябре = '+currentYearMonth+'-09 и т.д.) или пустая строка если не упоминается",\n'
     +'  "items": [ {\n'
     +'    "toyType": "один из: Мишка, Мышка, Зайка, Котик; бери только из явного названия в сообщении. Мишку никогда не называй Зайкой. Если тип не указан — пустая строка",\n'
@@ -4188,7 +4189,7 @@ function tplAdd(){
     +'<div class="fg"><label>Телефон</label><input id="fp" type="tel" placeholder="+7 900 000-00-00"></div>'
     +'<div class="fg"><label>Город и адрес</label><input id="fa" placeholder="Москва, ул. Ленина 1"></div>'
     +'<div class="fg span2"><label>Instagram (ник или ссылка)</label><input id="fig" placeholder="@nickname или instagram.com/..."></div>'
-    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay();updateOrderClothingMode(\'items-container\',this.value)">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'">'+uiText(m)+'</option>';}).join('')+'</select></div>'
+    +'<div class="fg"><label for="fmas">Мастер</label><select id="fmas" onchange="previewMasterPay();updateOrderClothingMode(\'items-container\',this.value)">'+assignableMasters().map(function(m){return'<option value="'+uiText(m)+'"'+(m===DEFAULT_ORDER_MASTER?' selected':'')+'>'+uiText(m)+'</option>';}).join('')+'</select></div>'
     +'<div class="fg"><label for="fst">Статус</label><select id="fst" onchange="updateWeekMasterOptions(\'fmas\',this.value)">'+orderStatusOptions(null).map(function(k){return'<option value="'+k+'">'+STATUSES[k].label+'</option>';}).join('')+'</select></div>'
     +'<div class="fg" style="min-width:0"><label>Месяц производства</label><input id="fm" type="month" style="width:100%" value="'+dm+'" oninput="updateDayMax(\'fm\',\'fdd\')"></div>'
     +'<div class="fg"><label>Предоплата (₽)</label><input id="fpre" type="number" value="0"></div>'
@@ -4196,7 +4197,7 @@ function tplAdd(){
     +'</div>'
     // Игрушки
     +'<div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0;margin:14px 0 8px">Игрушки в заказе</div>'
-    +'<div id="items-container">'+itemBlockHtml({},assignableMasters()[0])+'</div>'
+    +'<div id="items-container">'+itemBlockHtml({},DEFAULT_ORDER_MASTER)+'</div>'
     +'<button type="button" class="btn btn-secondary btn-full" style="margin-bottom:14px" onclick="addItemBlock(\'items-container\')">+ Добавить игрушку</button>'
     // Флаги заказа
     +'<label class="checkbox-row"><input type="checkbox" id="fur" onchange="previewMasterPay()"> Срочный заказ<span style="font-size:11px;color:var(--text3)"> · +'+Math.round(URGENT_PCT*100)+'% к ЗП мастера</span></label>'
