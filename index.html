@@ -842,6 +842,11 @@ const DIRECTOR_MASTER='Даша';
 // Кому уходит заказ с пометкой «мастер проекта» — правило для ИИ-разбора
 const PROJECT_MASTER='Света';
 const DEFAULT_ORDER_MASTER='Стажёр';
+const BEAR_ONLY_MASTER='Юлия';
+const BEAR_ONLY_MESSAGE='Юлии можно назначать только заказы с мишками.';
+function juliaCanSew(items){
+  return items.length>0&&items.every(function(item){return String(item.toyType||'').trim().toLowerCase()==='мишка';});
+}
 // Условия мастера по имени. Неизвестное имя не должно молча считаться по чужой
 // ставке, поэтому фолбэк — самый распространённый вариант (свои материалы, аванс 30%).
 // Условия мастера из кода, без настроек
@@ -2330,6 +2335,7 @@ function renderTab(t){
   else if(t==='finance')m.innerHTML=tplSvetaFinance();
   else if(t==='todos'){m.innerHTML=tplTasks();updateToTop();return;}
   else m.innerHTML=tplMaster();
+  if(t==='add')updateBearOnlyOption('items-container');
   if(t==='master'||t==='add')refreshClothingStock(m);
   updateToTop();
 }
@@ -2794,7 +2800,7 @@ function orderCard(o,workload){
   html+='</div>';
 
   if(canEdit){
-    var quickMasters=assignableMasters();if(o.master&&quickMasters.indexOf(o.master)<0)quickMasters=quickMasters.concat([o.master]);
+    var quickMasters=assignableMasters().filter(function(name){return name!==BEAR_ONLY_MASTER||juliaCanSew(getItems(o));});if(o.master&&quickMasters.indexOf(o.master)<0)quickMasters=quickMasters.concat([o.master]);
     var weekLabels=o.status==='nextweek'?(workload||nextWeekAssignmentLabels()):null;
     html+='<div class="order-quick-edit" aria-label="Быстрое изменение заказа">'
       +'<label>Мастер<select data-oid="'+uiText(o.id)+'" onchange="quickSetMaster(this.dataset.oid,this.value)"><option value="" disabled'+(!o.master?' selected':'')+'>Не назначен</option>'+quickMasters.map(function(m){return '<option value="'+uiText(m)+'"'+(m===o.master?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('')+'</select></label>'
@@ -2969,6 +2975,7 @@ async function quickSetMaster(id,name){
  if(name===o.master)return;
  if(o.advancePaid||o.postpayPaid){toast('Сначала оформите отмену выплат прежнему мастеру в разделе «Выплаты»');renderTab(tab);return;}
  if(!assignableMasters().includes(name)){toast('Выберите мастера из списка');renderTab(tab);return;}
+ if(name===BEAR_ONLY_MASTER&&!juliaCanSew(getItems(o))){toast(BEAR_ONLY_MESSAGE);renderTab(tab);return;}
  var previous=o.master;o.master=name;o.varRate=masterCfg(name).varRate;syncSdekReady(o);
  renderTab(tab);toast('Мастер изменён: '+previous+' → '+name);
  var saved=await saveOrders(orders);if(!saved)toast('Изменение мастера пока не синхронизировано');
@@ -4037,7 +4044,6 @@ async function parseOrderWithAI(){
     if(parsed.prepaid)document.getElementById('fpre').value=parsed.prepaid;
     if(parsed.urgent)document.getElementById('fur').checked=true;
     document.getElementById('fcm').value=parsed.comment;
-    if(parsed.master){var ms=document.getElementById('fmas');for(var i=0;i<ms.options.length;i++){if(ms.options[i].value===parsed.master){ms.selectedIndex=i;break;}}}
     if(parsed.month){document.getElementById('fm').value=parsed.month;updateDayMax('fm','fdd');}
     // Игрушки — пересобираем контейнер
     var aiItems=Array.isArray(parsed.items)&&parsed.items.length?parsed.items:[{
@@ -4045,6 +4051,9 @@ async function parseOrderWithAI(){
       price:parsed.price,embCount:parsed.embCount,embText:parsed.embText,bandColor:parsed.bandColor,capColor:parsed.capColor,clothes:parsed.clothes,gender:parsed.gender,comment:parsed.itemComment
     }];
     aiItems=normalizeAiOrderItems(aiItems,text);
+    if(parsed.master!==BEAR_ONLY_MASTER||juliaCanSew(aiItems)){
+      if(parsed.master){var ms=document.getElementById('fmas');for(var i=0;i<ms.options.length;i++){if(ms.options[i].value===parsed.master){ms.selectedIndex=i;break;}}}
+    }
     var cont=document.getElementById('items-container');
     if(cont){
       cont.innerHTML=aiItems.map(function(it){return itemBlockHtml({
@@ -4082,7 +4091,7 @@ function itemBlockHtml(d,master){
     +'<button type="button" class="it-remove" onclick="removeItemBlock(this)" style="background:none;border:none;color:var(--text3);font-size:22px;line-height:1;cursor:pointer">×</button>'
     +'</div>'
     +'<div class="form-grid">'
-    +'<div class="fg"><label>Тип игрушки</label><select class="it-toy">'+toyTypeOptions(d.toyType)+'</select></div>'
+    +'<div class="fg"><label>Тип игрушки</label><select class="it-toy" onchange="updateBearOnlyOption(this.closest(\'.item-block\').parentElement.id)">'+toyTypeOptions(d.toyType)+'</select></div>'
     +'<div class="fg"><label>Количество</label><input class="it-count" type="number" min="1" value="'+(d.count||1)+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Вес (г)</label><input class="it-wg" type="number" placeholder="3200" value="'+(d.weightG||'')+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Рост (см)</label><input class="it-hcm" type="number" placeholder="56" value="'+(d.heightCm||'')+'"></div>'
@@ -4132,7 +4141,17 @@ function removeItemBlock(btn){
   block.remove();
   renumberItems(c.id);previewMasterPay();
 }
+function updateBearOnlyOption(containerId){
+  var select=document.getElementById(containerId==='edit-items-container'?'emas':'fmas');
+  if(!select)return;
+  var julia=Array.from(select.options).find(function(option){return option.value===BEAR_ONLY_MASTER;});
+  if(!julia)return;
+  var items=Array.from(document.querySelectorAll('#'+containerId+' .it-toy'),function(field){return {toyType:field.value};});
+  julia.disabled=!juliaCanSew(items);
+  julia.title=BEAR_ONLY_MESSAGE;
+}
 function renumberItems(containerId){
+  updateBearOnlyOption(containerId);
   var blocks=document.querySelectorAll('#'+containerId+' .item-block');
   blocks.forEach(function(b,i){
     var t=b.querySelector('.item-title');
@@ -4249,6 +4268,7 @@ async function addOrder(){
   if(orders.find(function(o){return o.num===num;})){toast('Такой номер уже существует');return;}
   const items=readItemsFrom('items-container');
   if(!items.length||items.some(function(it){return !it.toyType;})){toast('Выберите тип каждой игрушки');return;}
+  if(v('fmas')===BEAR_ONLY_MASTER&&!juliaCanSew(items)){toast(BEAR_ONLY_MESSAGE);return;}
   const first=items[0]||{};
   const o={
     id:uid(),num:num,client:c,phone:v('fp'),address:v('fa'),instagram:v('fig'),
@@ -4335,6 +4355,13 @@ async function saveEdit(id){
   if(conflict){toast('Такой номер уже существует');return;}
   const items=readItemsFrom('edit-items-container');
   if(!items.length||items.some(function(it){return !it.toyType;})){toast('Выберите тип каждой игрушки');return;}
+  if(v('emas')===BEAR_ONLY_MASTER&&!juliaCanSew(items)){
+    // Earlier assignments can still be edited without changing the toys.
+    var toyCounts=function(list){
+      return JSON.stringify(list.map(function(it){return [it.toyType,Number(it.count)||1];}).sort());
+    };
+    if(o.master!==BEAR_ONLY_MASTER||toyCounts(getItems(o))!==toyCounts(items)){toast(BEAR_ONLY_MESSAGE);return;}
+  }
   const first=items[0]||{};
   const prevPrepaid=parseFloat(o.prepaid)||0;   // для предложения провести оплату через банк
   const previousStatus=o.status;
