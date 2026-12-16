@@ -6744,9 +6744,7 @@ document.addEventListener('click',function(e){
 //  Александры и Дарьи цифры разъедутся.
 // ═══════════════════════════════════════════════════════════════════
 
-// Направления учёта. МК (мастер-классы) — отдельное направление: деньги лежат
-// физически на счёте (обычно Озон), но в «общий котёл» игрушек не входят.
-// Направление «МК» убрано — больше не ведём отдельным учётом, всё в общем котле.
+// Счета и операции ведутся отдельно по каждому банку.
 
 const INCOME_CATS=['Предоплата заказа','Доплата заказа','Возврат/компенсация','Прочий доход','Корректировка'];
 // Категории ЗП собираются из справочника мастеров, чтобы новый мастер сразу
@@ -6785,7 +6783,12 @@ function bankAccountOwner(a){
   if(n==='озон банк саша')return 'sasha';
   return 'sasha';
 }
-function canUseBankAccount(a){return role!=='director'||bankAccountOwner(a)==='dasha';}
+function canUseBankAccount(a){
+  if(role!=='director')return true;
+  if(!a)return false;
+  var name=String(a.name||'').trim().toLowerCase();
+  return bankAccountOwner(a)==='dasha'&&(name==='озон банк даша'||name==='озон банк');
+}
 function canViewBankAccount(a){return !!a;}
 
 // Разовая безопасная миграция: старый Озон Банк становится счётом Даши,
@@ -6956,49 +6959,33 @@ function tplBank(){
       +'</div>';
   }
 
-  var t=bankTotals();
   var html='<div style="padding:2px">';
   html+='<div class="fin-note" style="margin-bottom:10px">'+(role==='director'
     ?'Вы видите все счета и их операции, но проводить поступления и списания можете только по счёту «Озон Банк Даша».'
     :'Озон-счета разделены: Даша работает только со своим счётом. Деньги между Дашей и Сашей распределяйте переводом между счетами.')+'</div>';
 
-  // ── Сводка ──
-  html+='<div class="butter-panel" style="padding:16px 18px;margin-bottom:10px">'
-    +'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px">'
-      +'<span style="font-size:11px;font-weight:600;color:var(--text1);letter-spacing:0">Общий котёл</span>'
-      +'<span style="font-weight:700;letter-spacing:-.6px;font-size:24px;color:var(--accent2)">'+fmt(t.pot)+'</span>'
-    +'</div>'
-    +'<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--text1)">'
-      +'<span>Доступно к трате (без вклада)</span>'
-      +'<span style="font-weight:700;color:'+(t.spendable>=0?'var(--accent2)':'var(--red-ink)')+'">'+fmt(t.spendable)+'</span>'
-    +'</div>'
-    +(t.debt>0?('<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--text1);margin-top:3px">'
-      +'<span>Из них в долгах (не на руках)</span>'
-      +'<span style="font-weight:700;color:var(--orange-ink)">'+fmt(t.debt)+'</span>'
-    +'</div>'):'')
-    +'</div>';
-
   // ── Плитки счетов ──
   html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">';
   accs.forEach(function(a){
     var bal=accBalance(a.id);
-    var isSav=a.type==='savings';
     var isDebt=a.type==='debt';
-    html+='<div '+(role==='manager'?'onclick="openAccountEdit(\''+a.id+'\')"':'')+' style="background:'+((isSav||isDebt)?'var(--bg2)':'var(--card)')+';border-radius:14px;box-shadow:var(--sh);padding:12px;'+(role==='manager'?'cursor:pointer':'')+'">'
-      +'<div style="font-size:11px;color:var(--text3);font-weight:700;margin-bottom:4px">'+a.name+'</div>'
+    html+='<div style="background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:12px;min-width:0">'
+      +'<div style="font-size:11px;color:var(--text3);font-weight:700;margin-bottom:4px">'+uiText(a.name)+'</div>'
       +'<div style="font-size:16px;font-weight:700;color:'+(bal>=0?(isDebt?'var(--orange-ink)':'var(--accent)'):'var(--red-ink)')+'">'+fmt(bal)+(isDebt?' <span style="font-size:10px;font-weight:600;color:var(--text3)">должны</span>':'')+'</div>'
-      +'</div>';
+      +'<div style="display:flex;gap:8px;margin-top:8px">'
+        +'<button class="btn btn-ghost btn-sm" type="button" onclick="setBankAcc(\''+a.id+'\')">Операции</button>'
+        +(role==='manager'?'<button class="btn btn-ghost btn-sm" type="button" onclick="openAccountEdit(\''+a.id+'\')">Настроить</button>':'')
+      +'</div></div>';
   });
-  if(role==='manager')html+='<div onclick="openAccountEdit(null)" style="border-radius:14px;border:1.5px dashed var(--border2);padding:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:12px;font-weight:700;min-height:56px">+ Счёт</div>';
+  if(role==='manager')html+='<button type="button" onclick="openAccountEdit(null)" style="border-radius:14px;border:1.5px dashed var(--border2);padding:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:12px;font-weight:700;min-height:56px;background:transparent">+ Счёт</button>';
   html+='</div>';
 
-  // ── ИИ-ввод ──
-  html+=tplBankAi();
-
   // ── Кнопки ──
-  html+='<div style="display:flex;gap:8px;margin-bottom:14px">'
-    +'<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openTxForm()">+ Операция вручную</button>'
-    +(role==='manager'?'<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openTxForm(null,\'transfer\')">Перевод</button>':'')
+  html+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'
+    +'<button class="btn btn-primary btn-sm" onclick="openTxForm(null,\'expense\',\'Материалы\')">Материалы</button>'
+    +'<button class="btn btn-secondary btn-sm" onclick="openTxForm(null,\'income\')">Поступление</button>'
+    +'<button class="btn btn-secondary btn-sm" onclick="openTxForm(null,\'expense\')">Расход</button>'
+    +(role==='manager'?'<button class="btn btn-secondary btn-sm" onclick="openTxForm(null,\'transfer\')">Перевод</button>':'')
     +'</div>';
 
   // ── Фильтры ──
@@ -7310,7 +7297,7 @@ async function commitAiDraft(){
 }
 
 // ═══ РУЧНАЯ ФОРМА ═══
-function openTxForm(txId,presetType){
+function openTxForm(txId,presetType,presetCategory){
   var accs=bankUsableAccounts();
   if(!accs.length){toast('Сначала создайте счета');return;}
   var t=txId?finance.find(function(x){return x.id===txId;}):null;
@@ -7318,7 +7305,7 @@ function openTxForm(txId,presetType){
   if(t&&role==='director'&&!canUseBankAccount(accById(t.accountId))){toast('Эта операция относится к другому счёту');return;}
   var isNew=!t;
   var plainAccs=accs.filter(function(a){return a.type!=='debt';});
-  var d=t||{type:presetType||'expense',date:todayISO(),amount:'',accountId:(plainAccs[0]||accs[0]).id,toAccountId:(accs[1]||accs[0]).id,category:'',direction:'toys',comment:'',merchant:'',orderId:''};
+  var d=t||{type:presetType||'expense',date:todayISO(),amount:'',accountId:(plainAccs[0]||accs[0]).id,toAccountId:(accs[1]||accs[0]).id,category:presetCategory||'',direction:'toys',comment:'',merchant:'',orderId:''};
   var el=document.createElement('div');
   el.id='tx-modal';
   el.style.cssText='position:fixed;inset:0;background:rgba(60,48,32,.5);z-index:300;display:flex;align-items:flex-end;justify-content:center;overflow-y:auto';
@@ -7353,7 +7340,7 @@ function txSetType(tp){
   document.getElementById('tx-type').value=tp;
   var row=document.getElementById('tx-type-row');
   [['expense','Расход'],['income','Доход'],['transfer','Перевод']].forEach(function(x,i){
-    row.children[i].className='chip '+(tp===x[0]?'active':'');
+    if(row.children[i])row.children[i].className='chip '+(tp===x[0]?'active':'');
   });
   renderTxFields();
 }
@@ -7445,8 +7432,8 @@ function openAccountEdit(id){
       +'<div class="fg"><label>На дату</label><input id="acc-date" type="date" value="'+(a.startDate||todayISO())+'"></div>'
       +'<div class="fg span2"><label>Тип счёта</label><select id="acc-type">'
         +'<option value="bank"'+(a.type==='bank'?' selected':'')+'>Расчётный — входит в «доступно к трате»</option>'
-        +'<option value="savings"'+(a.type==='savings'?' selected':'')+'>Накопительный — в котле, но тратить нельзя</option>'
-        +'<option value="debt"'+(a.type==='debt'?' selected':'')+'>Долг — кто-то должен вернуть, в котле, но не тратим</option>'
+        +'<option value="savings"'+(a.type==='savings'?' selected':'')+'>Накопительный — не для текущих расходов</option>'
+        +'<option value="debt"'+(a.type==='debt'?' selected':'')+'>Долг — к возврату, не для текущих расходов</option>'
       +'</select></div>'
     +'</div>'
     +'<div style="font-size:10px;color:var(--text3);line-height:1.5;margin-bottom:12px">'
@@ -8093,7 +8080,7 @@ function tplStats(){
 }
 function tplBankReconcile(){var r=finReconcile();return '<div class="fin-alert">К сверке: '+r.orders.length+' оплат клиентов · '+r.legacy.length+' выплат без расшифровки. <button class="btn btn-sm btn-secondary" onclick="finSetView(\'reconcile\')">Открыть сверку</button></div>';}
 var finOriginalBank=tplBank;tplBank=function(){return finBanner()+finOriginalBank();};
-var finOriginalTxForm=openTxForm;openTxForm=function(id,type){var t=id&&finance.find(function(x){return x.id===id;});if(t&&role==='director'&&!canUseBankAccount(accById(t.accountId))){toast('Счёт Саши доступен Даше только для просмотра');return;}if(t&&(t.source==='finance_v2'||t.source==='payout'||t.paymentLines||t.financeCancellations||t.orderId)){finReceipt(id);return;}finOriginalTxForm(id,type);};
+var finOriginalTxForm=openTxForm;openTxForm=function(id,type,category){var t=id&&finance.find(function(x){return x.id===id;});if(t&&role==='director'&&!canUseBankAccount(accById(t.accountId))){toast('Счёт Саши доступен Даше только для просмотра');return;}if(t&&(t.source==='finance_v2'||t.source==='payout'||t.paymentLines||t.financeCancellations||t.orderId)){finReceipt(id);return;}finOriginalTxForm(id,type,category);};
 async function saveTx(){
  var id=v('tx-id'),old=id?finance.find(function(x){return x.id===id;}):null,reason='';
  if(old){reason=prompt('Причина изменения банковской операции:')||'';if(reason.trim().length<3){toast('Укажите причину');return;}}

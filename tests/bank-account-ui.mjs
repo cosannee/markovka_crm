@@ -23,7 +23,7 @@ try{
   assert.deepEqual(state.visible,['Озон Банк Даша','Озон Банк Саша','Сбербанк','Долг — Цветочек','Предоплаты за адвенты']);
   assert.deepEqual(state.usable,['Озон Банк Даша']);
   assert.match(state.text,/Вы видите все счета и их операции/);
-  assert.doesNotMatch(state.text,/⇄ Перевод/);
+  assert.doesNotMatch(state.text,/Перевод/);
   assert.equal(state.overflow,false);
   await page.screenshot({path:'/private/tmp/markovka-ozon-dasha.png',fullPage:true});
   const manager=await page.evaluate(()=>{
@@ -32,6 +32,6 @@ try{
   });
   assert.deepEqual(manager.visible,['Озон Банк Даша','Озон Банк Саша','Сбербанк','Долг — Цветочек','Предоплаты за адвенты']);
   assert.deepEqual(manager.usable,manager.visible);
-  assert.match(manager.text,/⇄ Перевод/);
+  assert.match(manager.text,/Перевод/);
   console.log('PASS Dasha sees every account and can use only her own Ozon account');
 }finally{await browser.close();}
