@@ -108,15 +108,8 @@ async function loadWarehouseDate(root,person){
   const active=new Set((result.assignments||[]).filter(a=>a.warehouse_id===ownWarehouse&&a.active).map(a=>a.material_id));
   const pending=(result.purchases||[]).filter(p=>p.warehouse_id===ownWarehouse&&!p.received_at&&active.has(p.material_id));
   const awaiting=pending.length;
-  node.textContent=stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp);
-  const ordered=root.querySelector('[data-stock-orders]');
-  if(ordered&&awaiting){
-   const names=new Map((result.materials||[]).map(m=>[m.id,m.name]));
-   ordered.hidden=false;
-   ordered.innerHTML='<div class="mw-receipts-head"><div><h2>Заказано для вас · '+awaiting+'</h2><p>Когда товар придёт, отметьте полученное количество.</p></div>'
-    +(isPreviewMode?'':'<button type="button" class="btn btn-sm btn-primary" onclick="window.stockReceiveOnMount=true;navigateApp(\'warehouse\')">Принять пришедшее</button>')+'</div>'
-    +'<details class="mw-receipts-list"><summary>Посмотреть заказанные позиции</summary><ul>'+pending.map(p=>'<li><span>'+uiText(names.get(p.material_id)||'Материал')+'</span><small>'+uiText(new Date(p.ordered_at).toLocaleDateString('ru',{day:'numeric',month:'short'}))+'</small></li>').join('')+'</ul></details>';
-  }
+  node.textContent=(stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp))
+   +(awaiting?' · Заказано: '+awaiting:'');
  }catch(e){if(root.isConnected)node.textContent='Дата внесения пока недоступна';}
 }
 function masterLayout(person,w){
@@ -129,7 +122,6 @@ function masterLayout(person,w){
   +(stages?'<dl class="mw-stages" aria-label="Этапы пошива">'+stages+'</dl>':'')
   +'<button type="button" class="btn btn-sm btn-ghost mw-week-link" onclick="navigateApp(\'week\')">Открыть мою неделю</button></details>'
   +shipmentAndStock(person,!selfSchedules)
-  +(selfSchedules?'':'<section class="mw-panel mw-receipts" data-stock-orders hidden></section>')
   +(selfSchedules?'':'<section class="mw-panel"><div class="mw-heading"><h2>Следующая неделя</h2><small>'+uiText(weekLabel(w.next))+'</small></div>'
   +'<p class="mw-muted">Уже назначено: '+data.nextAssigned+' шт.</p>'
   +'<p class="mw-deadline">Ответ до пятницы, '+uiText(dayFormat.format(w.deadline-1))+' в 23:59 по Владивостоку</p>'
