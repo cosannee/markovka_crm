@@ -47,6 +47,7 @@
 .manager-overview-tabs .btn[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
 .manager-stock-count:not(:empty){border-radius:8px;padding:1px 5px;background:var(--red-bg);color:var(--red-ink)}
 #overview-stock-preview{margin:0 0 12px}
+#overview-ordered-goods[hidden]{display:none}
 #overview-ordered-goods{margin:0 0 12px;padding:12px 16px}
 .wh-ordered-widget-list{list-style:none;padding:0;margin:6px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 18px}
 .wh-ordered-widget-list li{padding:7px 0;border-top:1px solid var(--divider);min-width:0}

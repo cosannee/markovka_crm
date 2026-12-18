@@ -472,6 +472,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .overview-order{padding:16px;margin-bottom:10px;overflow-wrap:anywhere}
 .overview-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .overview-priority{margin-bottom:14px}
+.dash-summary.dash-focused{margin-bottom:14px}.dash-focused .dash-metrics{gap:8px}.dash-focused .dash-metrics>div{padding:12px 14px}.dash-focused .dash-metrics strong{font-size:20px;margin:4px 0}.dash-focused .dash-links{margin-top:8px}
 .overview-priority-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:10px}
 .overview-priority-title h2{font-size:19px;margin:0 0 3px}.overview-priority-title p{margin:0;font-size:12px;color:var(--text3)}
 .overview-master-filter{min-width:180px}.overview-master-filter label{display:block;font-size:11px;color:var(--text3);margin-bottom:4px}.overview-master-filter select{min-height:38px;padding:7px 32px 7px 10px}
@@ -482,6 +483,8 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .attention-list{border-radius:14px;background:var(--card);overflow:hidden}
 .attention-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(180px,.75fr) auto auto;gap:12px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--border);min-width:0}.attention-row:last-child{border-bottom:0}
 .attention-main,.attention-state{min-width:0}.attention-title{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;font-weight:700}.attention-client{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text1)}
+.attention-client{border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer}.attention-client:hover,.attention-client:focus-visible{text-decoration:underline;color:var(--accent)}
+.attention-meta a{color:var(--accent);font-weight:600;text-decoration:none}.attention-meta a:hover{text-decoration:underline}
 .attention-urgent{flex-shrink:0;border-radius:6px;background:var(--red-bg);color:var(--red-ink);padding:3px 5px;font-size:10px;font-weight:700}
 .attention-meta,.attention-state small{display:block;margin-top:3px;color:var(--text3);font-size:11px;line-height:1.35;overflow-wrap:anywhere}.attention-state strong{display:block;color:var(--text1);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
 .attention-primary{min-height:36px;padding:7px 10px;white-space:nowrap}
@@ -650,7 +653,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
 <link rel="stylesheet" href="warehouse/warehouse.css?v=receive-orders">
-<link rel="stylesheet" href="master-overview.css?v=receipts-compact">
+<link rel="stylesheet" href="master-overview.css?v=overview-focus">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
 .overview-priority{margin-bottom:18px}.overview-priority .overview-order{padding:12px 14px;margin-bottom:8px}.overview-priority .overview-actions{gap:6px}.overview-priority .overview-actions .btn{padding:8px 12px;font-size:13px}
@@ -2298,7 +2301,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=ordered-widget').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=overview-focus').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2332,7 +2335,7 @@ function renderTab(t){
       const stockRoot=document.getElementById('overview-stock-preview');
       const badge=document.getElementById('overview-stock-count');
       const orderedRoot=document.getElementById('overview-ordered-goods');
-      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=ordered-widget').then(function(){
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=overview-focus').then(function(){
         CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';},orderedRoot);
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
@@ -3591,9 +3594,9 @@ function tplOverviewPersonalTasks(){
   var me=myTaskName();
   var personal=tasks.filter(function(t){return t&&t.to===me&&t.from===me&&!t.done&&t.kind!=='capacity_plan';})
     .sort(sortTasksByDue);
+  if(!personal.length)return '';
   var open=false;try{open=crmStorage.getItem('overview_personal_open')==='true';}catch(e){}
   var html='<details class="overview-personal" aria-label="Мои задачи" ontoggle="rememberOverviewPersonalOpen(this.open)"'+(open?' open':'')+'><summary class="overview-personal-head"><h2>Мои задачи · '+personal.length+'</h2></summary><div class="overview-personal-body">';
-  if(!personal.length)html+='<p class="overview-note">Открытых личных задач нет</p>';
   personal.slice(0,3).forEach(function(t){html+=overviewPersonalTaskRow(t);});
   if(personal.length>3){
     html+='<details class="overview-personal-more"><summary>Показать ещё '+(personal.length-3)+'</summary>';
@@ -3640,25 +3643,10 @@ function tplWeekOverview(){
   var attention=list.filter(function(o){var key=overviewBucket(o);return key&&(overviewGroup==='all'?(key!=='production'||!!overviewIssue(o)):key===overviewGroup);});
   var priority={check:0,unpaid:1,waybill:2,shipping:3,production:4};
   attention.sort(function(a,b){return priority[overviewBucket(a)]-priority[overviewBucket(b)]||(a.readyAt||a.created||0)-(b.readyAt||b.created||0);});
-  var bounds=overviewWeekBounds(),stats=overviewWeekStats(list,bounds),totalDue=groups.unpaid.reduce(function(s,o){return s+Math.max(0,orderTotal(o)-(parseFloat(o.prepaid)||0));},0);
-  var productionDue=groups.production.reduce(function(s,o){return s+Math.max(0,orderTotal(o)-(parseFloat(o.prepaid)||0));},0);
   var masterOptions='<option value="all">Все мастера</option>';
   Array.from(new Set(orders.map(function(o){return o.master;}).filter(Boolean))).sort().forEach(function(m){masterOptions+='<option value="'+uiText(m)+'"'+(overviewMaster===m?' selected':'')+'>'+uiText(m)+'</option>';});
-  var html=tplOverviewPersonalTasks()+'<details class="overview-tools"><summary><span>Производство и загрузка</span><small>'+groups.production.length+' в работе</small></summary><div class="overview-tools-body">'+tplProductionBoard(list)+'</div></details>'
-    +'<details class="overview-tools"><summary><span>Оплаты и отправки</span><small>'+(groups.shipping.length+groups.unpaid.length+groups.waybill.length)+' заказов</small></summary><div class="overview-tools-body"><div class="overview-grid">';
-  ['shipping','unpaid','waybill','production'].forEach(function(key){
-    html+='<button type="button" class="overview-tile'+(overviewGroup===key?' selected':'')+'" aria-pressed="'+(overviewGroup===key)+'" data-group="'+key+'" onclick="setOverviewFilter(\'group\',this.dataset.group)">'
-      +'<span class="overview-count">'+groups[key].length+'</span><span class="overview-label">'+OVERVIEW_GROUPS[key].title+'</span>'
-      +'<span class="overview-note">'+(key==='unpaid'?'К доплате: '+fmt(totalDue):key==='production'?'К доплате: '+fmt(productionDue):OVERVIEW_GROUPS[key].hint)+'</span></button>';
-  });
-  html+='</div>';
-  if(groups.check.length)html+='<button class="btn btn-secondary btn-full" style="margin:12px 0" onclick="setOverviewFilter(\'group\',\'check\')">Проверить данные · '+groups.check.length+'</button>';
-  html+='</div></details>';
-  html+='<details class="dash-history"'+(overviewWeekOffset!==0?' open':'')+'><summary>События за календарную неделю</summary><section class="overview-week"><div class="overview-toolbar"><h2>Итоги недели</h2><div style="display:flex;gap:6px"><button class="btn btn-sm btn-secondary" aria-label="Предыдущая неделя" onclick="setOverviewFilter(\'week\',-1)">Назад</button><button class="btn btn-sm btn-secondary" aria-label="Следующая неделя" onclick="setOverviewFilter(\'week\',1)"'+(overviewWeekOffset===0?' disabled':'')+'>Дальше</button></div></div>'
-    +'<p class="overview-note">'+overviewDate(bounds.start)+' — '+overviewDate(bounds.end-1)+' · Владивосток</p>'
-    +'<div class="overview-totals"><span>Закрыли <b>'+stats.closed+'</b></span><span>Изготовили <b>'+stats.ready+'</b></span><span>Отправили <b>'+stats.sent+'</b></span></div>'
-    +'<p class="overview-note">По сохранённым датам событий. Заказ может учитываться в нескольких итогах. Старые события без даты не включаются.'+(stats.missingSent?' Без даты отправки: '+stats.missingSent+'.':'')+'</p></section></details>';
-  var overviewRest=html;html='<div class="overview-priority-head" id="overview-attention"><div class="overview-priority-title"><h2>'+(overviewGroup==='all'?'Требуют внимания':OVERVIEW_GROUPS[overviewGroup].title)+' · '+attention.length+'</h2><p>Только заказы, где сейчас нужно действие</p></div><div class="overview-master-filter"><label for="overview-master">Мастер</label><select id="overview-master" onchange="setOverviewFilter(\'master\',this.value)">'+masterOptions+'</select></div></div>';
+  var overviewRest=tplOverviewPersonalTasks();
+  var html='<div class="overview-priority-head" id="overview-attention"><div class="overview-priority-title"><h2>'+(overviewGroup==='all'?'Оплаты и отправки':OVERVIEW_GROUPS[overviewGroup].title)+' · '+attention.length+'</h2><p>Заказы, где нужен следующий шаг</p></div><div class="overview-master-filter"><label for="overview-master">Мастер</label><select id="overview-master" onchange="setOverviewFilter(\'master\',this.value)">'+masterOptions+'</select></div></div>';
   var allAttention=groups.check.length+groups.unpaid.length+groups.waybill.length+groups.shipping.length;
   var filterDefs=[['all','Все',allAttention],['check','Проверить',groups.check.length],['unpaid','Ждут оплаты',groups.unpaid.length],['waybill','Нужна накладная',groups.waybill.length],['shipping','Можно отправлять',groups.shipping.length],['production','В работе',groups.production.length]];
   html+='<div class="attention-filters" role="group" aria-label="Фильтр заказов">'+filterDefs.map(function(x){return '<button type="button" class="attention-filter'+(overviewGroup===x[0]?' selected':'')+'" data-group="'+x[0]+'" onclick="setOverviewFilter(\'group\',this.dataset.group)">'+x[1]+'<b>'+x[2]+'</b></button>';}).join('')+'</div>';
@@ -3666,6 +3654,7 @@ function tplWeekOverview(){
   else html+='<div class="attention-list">';
   attention.slice(0,overviewLimit).forEach(function(o){
     var key=overviewBucket(o),id=uiText(o.id),days=o.readyAt?Math.max(0,Math.floor((Date.now()-o.readyAt)/86400000)):null;
+    var dial=String(o.phone||'').replace(/[^\d+]/g,'');
     var stage=key==='production'&&CRAFT_STAGES.find(function(s){return s.key===effectiveCraftStage(o);});
     var stateMain=key==='unpaid'?'Доплата '+fmt(Math.max(0,orderTotal(o)-(parseFloat(o.prepaid)||0))):key==='waybill'?'Нужна накладная':key==='shipping'?'Можно отправлять':key==='production'?(stage?stage.label:'В работе'):'Проверить данные';
     var stateSub=key==='unpaid'?(o.paymentReminderAt?'Написали '+overviewDate(o.paymentReminderAt):(days==null?'Не отмечена дата готовности':'Готов '+days+' дн.')):key==='check'?overviewIssue(o):key==='production'?(isClosed(o)?'Оплачен':'Остаток '+fmt(Math.max(0,orderTotal(o)-(parseFloat(o.prepaid)||0)))):OVERVIEW_GROUPS[key].hint;
@@ -3674,12 +3663,12 @@ function tplWeekOverview(){
     if(key==='unpaid'&&!isPreviewMode)menu+='<button data-oid="'+id+'" onclick="markOverviewMessageSent(this.dataset.oid)">Отметить: сообщение отправлено</button>';
     if((key==='unpaid'||key==='check')&&!isClosed(o)&&!isPreviewMode)menu+='<button data-oid="'+id+'" onclick="closeOrder(this.dataset.oid)">Закрыть заказ</button>';
     if(key==='unpaid'||key==='waybill'||key==='shipping')menu+='<button data-oid="'+id+'" onclick="jumpTo(this.dataset.oid)">Открыть карточку</button>';
-    html+='<article class="attention-row"><div class="attention-main"><div class="attention-title"><button type="button" class="order-reference" data-oid="'+id+'" onclick="jumpTo(this.dataset.oid)">'+uiText(o.num)+'</button><span class="attention-client">'+uiText(o.client||'Клиент не указан')+'</span>'+(o.urgent?'<span class="attention-urgent">Срочно</span>':'')+'</div><div class="attention-meta">'+uiText(o.master||'Мастер не назначен')+' · '+uiText(orderToyLabel(o))+'</div></div><div class="attention-state"><strong>'+uiText(stateMain)+'</strong><small>'+uiText(stateSub)+'</small></div>'+primary+(menu?'<details class="attention-more"><summary aria-label="Другие действия">···</summary><div class="attention-menu">'+menu+'</div></details>':'<span></span>')+'</article>';
+    html+='<article class="attention-row"><div class="attention-main"><div class="attention-title"><button type="button" class="order-reference" data-oid="'+id+'" onclick="jumpTo(this.dataset.oid)">'+uiText(o.num)+'</button><button type="button" class="attention-client" data-oid="'+id+'" onclick="jumpTo(this.dataset.oid)" aria-label="Открыть заказ и контакт: '+uiText(o.client||'Клиент не указан')+'">'+uiText(o.client||'Клиент не указан')+'</button>'+(o.urgent?'<span class="attention-urgent">Срочно</span>':'')+'</div><div class="attention-meta">'+uiText(o.master||'Мастер не назначен')+' · '+uiText(orderToyLabel(o))+(dial?' · <a href="tel:'+uiText(dial)+'" aria-label="Позвонить: '+uiText(o.phone)+'">'+uiText(o.phone)+'</a>':'')+'</div></div><div class="attention-state"><strong>'+uiText(stateMain)+'</strong><small>'+uiText(stateSub)+'</small></div>'+primary+(menu?'<details class="attention-more"><summary aria-label="Другие действия">···</summary><div class="attention-menu">'+menu+'</div></details>':'<span></span>')+'</article>';
   });
   if(attention.length)html+='</div>';
   if(attention.length>overviewLimit)html+='<button class="btn btn-secondary btn-full" style="margin-top:8px" onclick="overviewLimit+=5;renderTab(\'overview\')">Показать ещё '+Math.min(5,attention.length-overviewLimit)+'</button>';
   if(overviewLimit>5&&attention.length<=overviewLimit)html+='<button class="btn btn-ghost btn-full attention-more-count" onclick="overviewLimit=5;renderTab(\'overview\');document.getElementById(\'overview-attention\')?.scrollIntoView({block:\'start\'})">Свернуть список</button>';
-  return nav+orderedWidget+tplDashboardSummary(list,'current')+'<section class="overview-priority">'+html+'</section>'+overviewRest+stockPreview;
+  return nav+tplDashboardSummary(list,'current')+'<section class="overview-priority">'+html+'</section>'+orderedWidget+overviewRest+stockPreview;
 }
 
 function sdekExportText(){
@@ -8634,7 +8623,7 @@ function tplDashboardSummary(list,part){
       +'</div><details class="dash-wages"><summary><span>План ЗП мастеров<small>Осталось выдать при выполнении текущего плана</small></span><b>'+fmt(masterLeft)+'</b></summary>'+finWagePlan(d.active)+'</details></section>';
   }
   var currentWeek=overviewWeekBounds(Date.now(),0);
-  var h='<section class="dash-summary" aria-label="Текущая рабочая неделя"><div class="cap-head"><div><h2>Текущая неделя</h2><p>'+uiText(overviewDate(currentWeek.start)+' — '+overviewDate(currentWeek.end-1))+'</p></div></div><div class="dash-metrics">'
+  var h='<section class="dash-summary dash-focused" aria-label="Текущая рабочая неделя"><div class="cap-head"><div><h2>Текущая неделя</h2><p>'+uiText(overviewDate(currentWeek.start)+' — '+overviewDate(currentWeek.end-1))+'</p></div></div><div class="dash-metrics">'
    +'<div><small>Текущий план</small><strong>'+d.toys+' '+pluralIgrushka(d.toys)+'</strong><span>Заказов: '+d.active.length+'</span></div>'
    +'<div><small>Ждём от клиентов</small><strong>'+fmt(d.due)+'</strong><span>Остаток оплаты</span></div>'
    +'<div><small>Осталось выплатить по плану</small><strong>'+fmt(d.wages)+'</strong><span>COO не выплачено: '+fmt(d.coo)+' · '+d.cooOrders.length+' '+pluralZakaz(d.cooOrders.length)+'</span></div></div>'
@@ -8660,7 +8649,7 @@ function tplDashboardSummary(list,part){
     return h+'</div></section>';
   }
   h=part==='current'?currentSummary+'<details class="overview-tools"><summary><span>Загрузка мастеров</span><small>'+d.toys+' шт.</small></summary><div class="overview-tools-body">':currentSummary+h;
-  h+='<section class="dash-load" aria-label="Загрузка мастеров в игрушках"><div class="overview-toolbar"><h2>Загрузка мастеров</h2><span class="cap-legend"><i></i> готово игрушек из текущего плана</span></div><div class="load-grid">';
+  h+='<section class="dash-load" aria-label="Загрузка мастеров в игрушках"><div class="overview-toolbar">'+(part==='current'?'':'<h2>Загрузка мастеров</h2>')+'<span class="cap-legend"><i></i> готово игрушек из текущего плана</span></div><div class="load-grid">';
   var people=d.people.slice().sort(function(a,b){return MASTERS.indexOf(a.name)-MASTERS.indexOf(b.name);});
   people.forEach(function(p){
     if(part==='current'){

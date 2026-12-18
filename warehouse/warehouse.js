@@ -296,6 +296,7 @@ async function mountPurchasePreview(root,onCount,orderedRoot){
   content.removeAttribute('role');
   const pending=pendingPurchases(stock);
   if(orderedRoot?.isConnected){
+   orderedRoot.hidden=!pending.length;
    orderedRoot.innerHTML='<div class="mw-heading"><h2>Заказанные товары · '+pending.length+'</h2><button type="button" class="btn btn-sm btn-ghost" data-open-orders>Открыть склад</button></div>'
     +(pending.length?'<ul class="wh-ordered-widget-list">'+pending.slice(0,5).map(({w,m,p})=>
       '<li><b>'+escape(m.name)+'</b><small>'+escape(w.name)+' · заказано '+date(p.ordered_at)+'</small></li>').join('')+'</ul>'
