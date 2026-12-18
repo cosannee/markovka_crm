@@ -245,6 +245,7 @@ function overview(){
  }).join('')}</div></details>`;
 }
 let purchasePreviewRequest=null;
+let purchaseOverviewPending=null;
 function openPurchases(){
  purchaseOnMount=true;
  navigateApp('warehouse');
@@ -283,13 +284,14 @@ function masterReceipts(){
 }
 async function mountPurchasePreview(root,onCount,orderedRoot){
  if(!root.isConnected||role!=='manager'||isPreviewMode)return;
- root.innerHTML='<div class="mw-heading"><h2>К закупке</h2><button type="button" class="btn btn-sm btn-secondary" data-open-stock>Открыть склад</button></div><div data-preview-stock role="status">Загружаем остатки…</div>';
+ root.innerHTML='<div class="mw-heading"><h2>К закупке</h2><button type="button" class="btn btn-sm btn-secondary" data-open-stock>Открыть склад</button></div><div class="mw-muted" data-preview-message role="status"></div><div data-preview-stock role="status">Загружаем остатки…</div>';
  root.querySelector('[data-open-stock]').onclick=()=>navigateApp('warehouse');
  const content=root.querySelector('[data-preview-stock]');
  try{
   if(!purchasePreviewRequest)purchasePreviewRequest=rpc('crm_stock_read',{}).finally(()=>{purchasePreviewRequest=null;});
   const stock=await purchasePreviewRequest;
   if(!root.isConnected||!stock.admin)return;
+  if(purchaseOverviewPending&&(stock.purchases||[]).some(p=>p.warehouse_id===purchaseOverviewPending.payload.warehouse_id&&p.material_id===purchaseOverviewPending.payload.material_id&&!p.received_at))purchaseOverviewPending=null;
   const matrix=stockIndex(stock);
   const items=matrix.entries.map(({m,byWarehouse})=>({m,needed:matrix.warehouses.filter(w=>byWarehouse.get(w.id)?.short).map(w=>({w,b:byWarehouse.get(w.id).b}))})).filter(row=>row.needed.length);
   onCount(items.length);
@@ -305,16 +307,37 @@ async function mountPurchasePreview(root,onCount,orderedRoot){
    orderedRoot.querySelector('[data-open-orders]').onclick=()=>openReceipts();
   }
   const toBuy=items.length?'<ul class="wh-purchase-preview">'+items.slice(0,6).map(({m,needed})=>
-   `<li><div><b>${escape(m.name)}</b><small>${needed.map(({w,b})=>escape(w.name+' · '+balanceText(b,m.unit,stockScale(m,stock)))).join('; ')}</small></div>${procurement(m,true)}</li>`).join('')+
+   `<li class="wh-overview-buy-row"><div><b>${escape(m.name)}</b><div class="wh-overview-buy-list">${needed.map(({w,b})=>`<div><small>${escape(w.name+' · '+balanceText(b,m.unit,stockScale(m,stock)))}</small><button type="button" class="btn btn-sm btn-secondary" data-action="overview-purchase" data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}">Заказала</button></div>`).join('')}</div></div>${procurement(m,true)}</li>`).join('')+
    `</ul><button type="button" class="btn btn-sm btn-secondary" data-show-purchases>Все позиции к закупке · ${items.length}</button>`
    :'<p class="mw-muted">Сейчас нет позиций к закупке.</p>';
   content.innerHTML=toBuy+`<details class="wh-receipt-preview"><summary>Уже заказанные позиции <b>${pending.length}</b></summary>`+
    receiptRows(pending,'open-receipt')+'</details>';
   const all=content.querySelector('[data-show-purchases]');
   if(all)all.onclick=openPurchases;
-  content.onclick=e=>{
+  content.onclick=async e=>{
    const target=e.target.closest('[data-action="open-receipt"]');
    if(target)openReceipts(target.dataset.warehouse,target.dataset.material);
+   const purchase=e.target.closest('[data-action="overview-purchase"]');
+   if(!purchase)return;
+   if(purchaseOverviewPending&&(purchaseOverviewPending.payload.warehouse_id!==purchase.dataset.warehouse||purchaseOverviewPending.payload.material_id!==purchase.dataset.material)){
+    root.querySelector('[data-preview-message]').textContent='Сначала проверьте предыдущую отметку «Заказала».';return;
+   }
+   const payload={op:'purchase_ordered',warehouse_id:purchase.dataset.warehouse,material_id:purchase.dataset.material,ordered_at:null};
+   if(!purchaseOverviewPending)purchaseOverviewPending={id:crypto.randomUUID(),payload};
+   purchase.disabled=true;
+   const message=root.querySelector('[data-preview-message]');
+   message.textContent='Сохраняем отметку…';
+   try{
+    await sendWarehouseRequest(purchaseOverviewPending);
+    purchaseOverviewPending=null;
+    document.dispatchEvent(new Event('crm-stock-saved'));
+    await mountPurchasePreview(root,onCount,orderedRoot);
+    const saved=root.querySelector('[data-preview-message]');if(saved)saved.textContent='Заказано. Дата сохранена на складе.';
+   }catch(error){
+    if(error.confirmed)purchaseOverviewPending=null;
+    purchase.disabled=false;
+    message.textContent='Не удалось подтвердить отметку: '+error.message+' Нажмите «Заказала» ещё раз для проверки.';
+   }
   };
  }catch(e){if(root.isConnected)content.textContent='Не удалось загрузить список к закупке.';if(orderedRoot?.isConnected)orderedRoot.textContent='Не удалось загрузить заказанные товары.';}
 }

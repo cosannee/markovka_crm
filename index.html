@@ -641,7 +641,7 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 
 </style>
 <style>.bank-client-name{font-size:11px;font-weight:400;color:var(--text3);overflow-wrap:anywhere}.bank-breakdown>summary::-webkit-details-marker{display:none}.bank-breakdown>summary::after{content:"⌄";color:var(--text3);flex-shrink:0}.bank-breakdown[open]>summary::after{content:"⌃"}.bank-breakdown>summary>span:nth-child(2){margin-left:auto;white-space:nowrap}</style>
-<link rel="stylesheet" href="warehouse/warehouse.css?v=receive-orders">
+<link rel="stylesheet" href="warehouse/warehouse.css?v=overview-order">
 <link rel="stylesheet" href="master-overview.css?v=priority-removed">
 <style>
 /* Compact overview and consistent native selectors, including warehouse filters. */
@@ -2290,7 +2290,7 @@ function renderTab(t){
     m.innerHTML='<div class="startup-loading" role="alert"><strong>Данные пока не загрузились</strong><p>Проверьте интернет и повторите загрузку. Пустые заказы вместо ваших данных не показываем.</p><button type="button" class="btn btn-primary" style="margin-top:12px" onclick="retryInitialData()">Повторить</button></div>';
     updateToTop();return;
   }
-  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=priority-removed').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
+  if(t==='warehouse'){m.innerHTML='<section id="warehouse-root"><p role="status">Загружаем склад…</p></section>';import('./warehouse/warehouse.js?v=overview-order').then(function(){if(tab==='warehouse')CrmWarehouse.mount();}).catch(function(){if(tab==='warehouse')m.innerHTML='<div class="card">Не удалось загрузить склад. Обновите страницу.</div>';});updateToTop();return;}
   if(t==='todos')markTasksSeen();
   if(t==='list'||t==='master')markOrdersSeen();
   if(t==='payments')markPaymentsSeen();
@@ -2324,7 +2324,7 @@ function renderTab(t){
       const stockRoot=document.getElementById('overview-stock-preview');
       const badge=document.getElementById('overview-stock-count');
       const orderedRoot=document.getElementById('overview-ordered-goods');
-      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=priority-removed').then(function(){
+      if(stockRoot&&badge)import('./warehouse/warehouse.js?v=overview-order').then(function(){
         CrmWarehouse.mountPurchasePreview(stockRoot,count=>{if(badge.isConnected)badge.textContent=count||'';},orderedRoot);
       }).catch(function(){if(stockRoot.isConnected)stockRoot.textContent='Не удалось загрузить список к закупке. Откройте склад.';});
     }
@@ -5525,7 +5525,11 @@ function calcMasterPay(o){
   if(o.master==='Александра'&&settings&&settings.alexandraWageV1){
     if(o.postpayPaid){
       var payments=o.financePayments||{},actual=o.masterPaidActual||{};
-      if(payments.postpay)return Number(payments.postpay.amount||0)+Number((payments.advance||{}).amount||0);
+      if(payments.postpay){
+        var paid=Number(payments.postpay.amount||0)+Number((payments.advance||{}).amount||0);
+        var previous=Number(payments.postpay.baselineMaster);
+        return paid+(previous>0?Math.max(0,Math.round((base+300*orderQty(o))*(1+urgentBonusPct(o)))-previous):0);
+      }
       if(actual.postpay!=null)return Number(actual.postpay||0)+Number(actual.advance||0);
     }else base+=300*orderQty(o);
   }
@@ -5602,7 +5606,7 @@ function payoutReadyStatus(o){
 function postNeedFor(m){
   var cfg=masterCfg(m);
   return orders.filter(function(o){
-    if(o.master!==m||o.postpayPaid)return false;
+    if(o.master!==m||remainingPay(o)<=0)return false;
     if(cfg.payoutFrom&&readyDate(o,cfg.payoutFrom)<cfg.payoutFrom)return false;
     // После архивации доплата остаётся только за уже готовый заказ.
     // Отложенный заказ из «Новый»/«След. неделя»/«В работе» не становится готовым.
@@ -7660,8 +7664,12 @@ function finPaid(o,k){
  if(!o[finFlag(k)])return 0;
  return k==='advance'?calcAdvance(o):k==='postpay'?calcPostpay(o):k==='sasha'?calcCosts(o).sasha:calcDividend(o);
 }
-function remainingPay(o){return o.postpayPaid?0:Math.max(0,calcMasterPay(o)-finPaid(o,'advance')-finPaid(o,'postpay'));}
-function finOutstanding(k,o){return o[finFlag(k)]?0:k==='postpay'?remainingPay(o):k==='advance'?calcAdvance(o):k==='sasha'?calcCosts(o).sasha:calcDividend(o);}
+function remainingPay(o){
+ // Historical checkmarks have no reliable paid amount; never invent a second payout for them.
+ if(o.postpayPaid&&!(o.financePayments&&o.financePayments.postpay&&o.financePayments.postpay.amount!=null))return 0;
+ return Math.max(0,calcMasterPay(o)-finPaid(o,'advance')-finPaid(o,'postpay'));
+}
+function finOutstanding(k,o){return k==='postpay'?remainingPay(o):o[finFlag(k)]?0:k==='advance'?calcAdvance(o):k==='sasha'?calcCosts(o).sasha:calcDividend(o);}
 // Durable payment journal uses IndexedDB, independent of localStorage's small quota.
 var finJournalCache={};
 function finJournalKey(){return crmStorage.key('finance_command_v2');}
@@ -7934,8 +7942,8 @@ function finOrderPayRow(o,kind){
  var keys=Array.isArray(kind)?kind:kind==='master'?['advance','postpay']:[kind],h='<div class="fin-order-row"><div><button class="fin-link" data-id="'+uiText(o.id)+'" onclick="jumpTo(this.dataset.id)">'+uiText(o.num)+'</button> '+finChip((STATUSES[o.status]||STATUSES.new).label)+'<small>'+uiText(orderToyLabel(o))+'</small></div><div class="fin-row-actions">';
  keys.forEach(function(k){
   var paid=finPaid(o,k),canPay=k==='advance'?masterCfg(o.master).advancePct>0&&o.master==='Света'&&PAY_ADV_STATUSES.includes(o.status)&&!o.postpayPaid&&calcAdvance(o)>0:k==='postpay'?postNeedFor(o.master).some(function(x){return x.id===o.id;}):officeEligible(o);
-  if(o[finFlag(k)]&&paid>0)h+='<button class="btn btn-sm btn-secondary" data-id="'+uiText(o.id)+'" data-kind="'+k+'" onclick="finCancel(this.dataset.id,this.dataset.kind)">'+FIN_LABEL[k]+' '+fmt(paid)+(!(o.financePayments&&o.financePayments[k])?' (расчёт)':'')+' · отменить</button>';
-  else if(canPay&&finOutstanding(k,o)>0)h+='<button class="btn btn-sm btn-secondary" data-id="'+uiText(o.id)+'" data-kind="'+k+'" onclick="markPay(this.dataset.id,this.dataset.kind)">'+FIN_LABEL[k]+' '+fmt(finOutstanding(k,o))+'</button>';
+  if(o[finFlag(k)]&&paid>0){var last=o.financePayments&&o.financePayments[k]&&o.financePayments[k].lastAmount;h+='<button class="btn btn-sm btn-secondary" data-id="'+uiText(o.id)+'" data-kind="'+k+'" onclick="finCancel(this.dataset.id,this.dataset.kind)">'+(last&&Number(last)<paid?'Последняя доплата':FIN_LABEL[k])+' '+fmt(last||paid)+(!(o.financePayments&&o.financePayments[k])?' (расчёт)':'')+' · отменить</button>';}
+  if(canPay&&finOutstanding(k,o)>0)h+='<button class="btn btn-sm btn-secondary" data-id="'+uiText(o.id)+'" data-kind="'+k+'" onclick="markPay(this.dataset.id,this.dataset.kind)">'+(k==='postpay'&&o.postpayPaid?'Доплата':FIN_LABEL[k])+' '+fmt(finOutstanding(k,o))+'</button>';
  });return h+'</div></div>';
 }
 function finPayPerson(name,scope){var p=finPeople().find(function(x){return x.name===name;});if(!p)return;var masterKind=['master','alexandra','dasha'].includes(p.kind),es=[];if(masterKind){if(scope==='advance')es=(p.advance||[]).map(function(o){return {o:o,kind:'advance'};});else{if(scope!=='ready')es=es.concat((p.advance||[]).map(function(o){return {o:o,kind:'advance'};}));es=es.concat((p.post||[]).map(function(o){return {o:o,kind:'postpay'};}));if(scope!=='ready'&&p.kind==='alexandra')es=es.concat((p.sasha||[]).map(function(o){return {o:o,kind:'sasha'};}));if(scope!=='ready'&&p.kind==='dasha')es=es.concat((p.dividend||[]).map(function(o){return {o:o,kind:'dividend'};}));}}else es=(p.list||[]).map(function(o){return {o:o,kind:p.kind};});var extras=(scope==='advance'?[]:(p.extra||[]).filter(finMatches));finPayout(name,es.filter(function(e){return finMatches(e.o)&&finOutstanding(e.kind,e.o)>0;}),extras);}
@@ -7948,7 +7956,7 @@ function payDividendAll(){finPayPerson('Дарья — дивиденды');}
 function finPayout(person,entries,extraTasks){
  extraTasks=extraTasks||[];
  if(!canSeeBank()||isPreviewMode)return;if(!entries.length&&!extraTasks.length){toast('Нет начислений');return;}if(!finAccounts().length){toast('Сначала создайте расчётный счёт в банке');return;}
- var legacy=entries.filter(function(e){return e.kind==='postpay'&&e.o.advancePaid&&!(e.o.financePayments&&e.o.financePayments.advance);});
+ var legacy=entries.filter(function(e){return e.kind==='postpay'&&!e.o.postpayPaid&&e.o.advancePaid&&!(e.o.financePayments&&e.o.financePayments.advance);});
  var body='<p class="fin-note">Один перевод, одна запись в банке. Получатель: <b>'+uiText(person)+'</b>.</p><div class="fin-lines">';
  entries.forEach(function(e,i){body+='<div class="fin-line"><span>'+uiText(e.o.num)+' · '+FIN_LABEL[e.kind]+'</span><b id="fin-line-'+i+'">'+fmt(finOutstanding(e.kind,e.o))+'</b></div>';if(legacy.includes(e))body+='<label class="fin-note">Фактически выданный старый аванс по '+uiText(e.o.num)+'<input id="fin-old-'+i+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+finPaid(e.o,'advance')+'" oninput="finPayoutTotal()"></label>';});
  extraTasks.forEach(function(t,i){body+='<div class="fin-line"><span>Доп. работа'+(t.orderNum?' · '+uiText(t.orderNum):'')+' · '+uiText(t.text)+'</span><b>'+fmt(t.amount)+'</b></div>';});
@@ -8007,9 +8015,10 @@ function finCancel(id,kind){
  var o=orders.find(function(x){return x.id===id;});if(!o||!o[finFlag(kind)]||!canSeeBank()||isPreviewMode)return;
  if(kind==='advance'&&o.postpayPaid){toast('Сначала отмените итоговую выплату');return;}
  var payment=o.financePayments&&o.financePayments[kind],exact=payment&&payment.amount!=null,txid=payment&&payment.txId;
+ var cancelAmount=exact&&kind==='postpay'&&payment.lastAmount!=null?payment.lastAmount:exact?payment.amount:null;
  var candidates=bankTxAll().filter(function(t){return t.type==='expense'&&t.amount>=0&&(txid?t.id===txid:t.source==='payout'&&payoutCommentNums(t.comment).includes(o.num));});
  var who=payment&&payment.recipient||kind==='sasha'&&'Александра — комиссия'||kind==='dividend'&&'Дарья — дивиденды'||o.advancePayment&&kind==='advance'&&o.advancePayment.master||o.master;
- var body='<p class="fin-note">'+uiText(o.num)+' · '+FIN_LABEL[kind]+'. Выберите, что произошло с деньгами.</p><div class="fin-choice">'+[['void','Перевод не состоялся','Уменьшить исходный расход в банке.'],['credit','Оставить в счёт будущих выплат','Расход сохранить, сумму учитывать как зачёт получателю.'],['refund','Ожидаем возврат','Расход сохранить до фактического возврата денег.']].map(function(x){return '<label><input type="radio" name="fin-cancel-mode" value="'+x[0]+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></label>';}).join('')+'</div><div class="fg"><label>Получатель исходной выплаты</label><input id="fin-person" value="'+uiText(who)+'"'+(exact?' readonly':'')+'></div><div class="fg"><label>Фактическая сумма, ₽</label><input id="fin-amount" type="number" min="0.01" step="0.01" inputmode="decimal" value="'+(exact?payment.amount:o.advancePayment&&kind==='advance'?o.advancePayment.amount:'')+'"'+(exact?' readonly':'')+'></div>';
+ var body='<p class="fin-note">'+uiText(o.num)+' · '+FIN_LABEL[kind]+'. Выберите, что произошло с деньгами.</p><div class="fin-choice">'+[['void','Перевод не состоялся','Уменьшить исходный расход в банке.'],['credit','Оставить в счёт будущих выплат','Расход сохранить, сумму учитывать как зачёт получателю.'],['refund','Ожидаем возврат','Расход сохранить до фактического возврата денег.']].map(function(x){return '<label><input type="radio" name="fin-cancel-mode" value="'+x[0]+'"><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></label>';}).join('')+'</div><div class="fg"><label>Получатель исходной выплаты</label><input id="fin-person" value="'+uiText(who)+'"'+(exact?' readonly':'')+'></div><div class="fg"><label>Фактическая сумма, ₽</label><input id="fin-amount" type="number" min="0.01" step="0.01" inputmode="decimal" value="'+(exact?cancelAmount:o.advancePayment&&kind==='advance'?o.advancePayment.amount:'')+'"'+(exact?' readonly':'')+'></div>';
  if(!exact)body+='<p class="fin-note">У старой отметки нет точной суммы. Впишите сумму по истории перевода.</p>';
  body+='<div class="fg"><label>Исходная операция банка</label><select id="fin-tx"'+(txid?' disabled':'')+'><option value="">Не найдена / историческая отметка</option>'+candidates.map(function(t){return '<option value="'+uiText(t.id)+'"'+(t.id===txid||candidates.length===1?' selected':'')+'>'+uiText(t.date+' · '+t.category)+' · '+fmt(t.amount)+'</option>';}).join('')+'</select></div><div class="fg"><label>Причина отмены</label><textarea id="fin-reason" placeholder="Например: заказ передан другому мастеру"></textarea></div>';
  finOpen('Отмена выплаты',body,'Оформить отмену','finConfirmCancel()');finModalCtx={order:finClone(o),kind:kind,candidates:finClone(candidates)};

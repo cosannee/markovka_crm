@@ -207,6 +207,11 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-purchase-preview{padding:0;margin:6px 0 10px;list-style:none}
 .wh-purchase-preview li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border,#dce4df);font-size:13px}
 .wh-purchase-preview small{display:block;color:var(--red-ink,#8e3e30);font-size:12px}
+.wh-overview-buy-row>div{flex:1;min-width:0}
+.wh-overview-buy-list{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px}
+.wh-overview-buy-list>div{display:flex;align-items:center;gap:6px;min-width:0}
+.wh-overview-buy-list small{color:var(--text3,#68766e);overflow-wrap:anywhere}
+.wh-overview-buy-list .btn{min-height:30px;padding:3px 8px;white-space:nowrap;font-size:12px}
 @media(max-width:520px){
  #warehouse-root .wh-overview-tools{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
  #warehouse-root .wh-overview-tools>input[type=search]{grid-column:1/-1}
