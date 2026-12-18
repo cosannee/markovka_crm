@@ -85,7 +85,7 @@ function shipmentAndStock(person,showStock){
      :'<p class="mw-muted">Нет заказов</p>')+'</details>').join('');
  return '<section class="mw-panel mw-operations" aria-label="Оплата, упаковка и отправка"><div class="mw-shipping">'+lists+'</div>'
   +(showStock?'<button type="button" class="mw-stock" onclick="navigateApp(\'warehouse\')">'+APP_NAV_ICONS.warehouse
-  +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button>':'')+'</section>';
+  +'<span><b>Склад</b><small data-stock-date>Загружаем остатки…</small></span><span aria-hidden="true">›</span></button><div class="mw-ordered" data-stock-orders hidden></div>':'')+'</section>';
 }
 function myTasks(){
  const mine=myTaskName();
@@ -105,9 +105,19 @@ async function loadWarehouseDate(root,person){
   const stamp=lastWarehouseEntry(result,crmProfile?.id||crmProfile?.user_id,isPreviewMode?person:null);
   const owner=isPreviewMode?result.people.find(p=>p.name===person)?.id:(crmProfile?.id||crmProfile?.user_id);
   const ownWarehouse=result.warehouses.find(w=>w.owner_id===owner)?.id;
-  const awaiting=(result.purchases||[]).filter(p=>p.warehouse_id===ownWarehouse&&!p.received_at).length;
+  const active=new Set((result.assignments||[]).filter(a=>a.warehouse_id===ownWarehouse&&a.active).map(a=>a.material_id));
+  const pending=(result.purchases||[]).filter(p=>p.warehouse_id===ownWarehouse&&!p.received_at&&active.has(p.material_id));
+  const awaiting=pending.length;
   node.textContent=(stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp))
     +(awaiting?' · Принять товар: '+awaiting:'');
+  const ordered=root.querySelector('[data-stock-orders]');
+  if(ordered&&awaiting){
+   const names=new Map((result.materials||[]).map(m=>[m.id,m.name]));
+   ordered.hidden=false;
+   ordered.innerHTML='<b>Ждут приёмки · '+pending.length+'</b><ul>'+pending.slice(0,3).map(p=>'<li>'+uiText(names.get(p.material_id)||'Материал')+'</li>').join('')+'</ul>'
+    +(pending.length>3?'<small>И ещё '+(pending.length-3)+' позиций</small>':'')
+    +'<button type="button" onclick="window.stockReceiveOnMount=true;navigateApp(\'warehouse\')">Принять товар</button>';
+  }
  }catch(e){if(root.isConnected)node.textContent='Дата внесения пока недоступна';}
 }
 function masterLayout(person,w){

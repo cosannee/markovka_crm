@@ -47,6 +47,14 @@
 .manager-overview-tabs .btn[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
 .manager-stock-count:not(:empty){border-radius:8px;padding:1px 5px;background:var(--red-bg);color:var(--red-ink)}
 #overview-stock-preview{margin:0 0 12px}
+#overview-ordered-goods{margin:0 0 12px;padding:12px 16px}
+.wh-ordered-widget-list{list-style:none;padding:0;margin:6px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 18px}
+.wh-ordered-widget-list li{padding:7px 0;border-top:1px solid var(--divider);min-width:0}
+.wh-ordered-widget-list b,.wh-ordered-widget-list small{display:block;overflow-wrap:anywhere}
+.wh-ordered-widget-list b{font-size:13px;font-weight:600}.wh-ordered-widget-list small{font-size:11px;color:var(--text3);margin-top:2px}
+.mw-ordered{border-top:1px solid var(--divider);padding:10px 0 0;margin-top:8px;font-size:12px}
+.mw-ordered ul{margin:5px 0;padding-left:17px}.mw-ordered li{margin:2px 0}.mw-ordered small{color:var(--text3)}
+.mw-ordered button{display:block;margin-top:7px;min-height:36px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent,#fff);padding:6px 12px;font:inherit;cursor:pointer}
 .daily-greeting{margin:0 0 22px;padding:4px 0;color:var(--text1)}
 .daily-greeting time{display:block;color:var(--text3);font-size:12px}
 .daily-greeting time::first-letter{text-transform:uppercase}

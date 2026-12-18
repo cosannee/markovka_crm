@@ -119,6 +119,7 @@ async function mount(){
  receiptOnMount=null;
  if(purchaseOnMount){view='overview';overviewSearch='';overviewWarehouse='';onlyPurchases=true;purchaseOnMount=false;}
  if(receipt)view='receipts';
+ if(global.stockReceiveOnMount){view='receive';global.stockReceiveOnMount=false;}
  const h=host();if(!h)return;
  h.onclick=click;h.oninput=input;h.onchange=change;h.addEventListener('toggle',rememberGroup,true);
  paint();
@@ -280,7 +281,7 @@ function masterReceipts(){
     ${button('Принять', 'receive-ordered',`data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}" aria-label="Принять: ${escape(m.name)}"`)}
    </article>`).join('')+'</div>':'<p class="wh-empty">Сейчас нет товаров, ожидающих приёмки.</p>')+'</section>';
 }
-async function mountPurchasePreview(root,onCount){
+async function mountPurchasePreview(root,onCount,orderedRoot){
  if(!root.isConnected||role!=='manager'||isPreviewMode)return;
  root.innerHTML='<div class="mw-heading"><h2>К закупке</h2><button type="button" class="btn btn-sm btn-secondary" data-open-stock>Открыть склад</button></div><div data-preview-stock role="status">Загружаем остатки…</div>';
  root.querySelector('[data-open-stock]').onclick=()=>navigateApp('warehouse');
@@ -294,6 +295,14 @@ async function mountPurchasePreview(root,onCount){
   onCount(items.length);
   content.removeAttribute('role');
   const pending=pendingPurchases(stock);
+  if(orderedRoot?.isConnected){
+   orderedRoot.innerHTML='<div class="mw-heading"><h2>Заказанные товары · '+pending.length+'</h2><button type="button" class="btn btn-sm btn-ghost" data-open-orders>Открыть склад</button></div>'
+    +(pending.length?'<ul class="wh-ordered-widget-list">'+pending.slice(0,5).map(({w,m,p})=>
+      '<li><b>'+escape(m.name)+'</b><small>'+escape(w.name)+' · заказано '+date(p.ordered_at)+'</small></li>').join('')+'</ul>'
+      +(pending.length>5?'<p class="mw-muted">И ещё '+(pending.length-5)+' позиций</p>':'')
+      :'<p class="mw-muted">Сейчас нет товаров, ожидающих приёмки.</p>');
+   orderedRoot.querySelector('[data-open-orders]').onclick=()=>openReceipts();
+  }
   const toBuy=items.length?'<ul class="wh-purchase-preview">'+items.slice(0,6).map(({m,needed})=>
    `<li><div><b>${escape(m.name)}</b><small>${needed.map(({w,b})=>escape(w.name+' · '+balanceText(b,m.unit,stockScale(m,stock)))).join('; ')}</small></div>${procurement(m,true)}</li>`).join('')+
    `</ul><button type="button" class="btn btn-sm btn-secondary" data-show-purchases>Все позиции к закупке · ${items.length}</button>`
@@ -306,7 +315,7 @@ async function mountPurchasePreview(root,onCount){
    const target=e.target.closest('[data-action="open-receipt"]');
    if(target)openReceipts(target.dataset.warehouse,target.dataset.material);
   };
- }catch(e){if(root.isConnected)content.textContent='Не удалось загрузить список к закупке.';}
+ }catch(e){if(root.isConnected)content.textContent='Не удалось загрузить список к закупке.';if(orderedRoot?.isConnected)orderedRoot.textContent='Не удалось загрузить заказанные товары.';}
 }
 function catalog(){
  return `<div class="wh-catalog-tools">
