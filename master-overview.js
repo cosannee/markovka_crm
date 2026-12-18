@@ -103,7 +103,11 @@ async function loadWarehouseDate(root,person){
   const result=await overviewRpc('crm_stock_read',{});
   if(!root.isConnected)return;
   const stamp=lastWarehouseEntry(result,crmProfile?.id||crmProfile?.user_id,isPreviewMode?person:null);
-  node.textContent=stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp);
+  const owner=isPreviewMode?result.people.find(p=>p.name===person)?.id:(crmProfile?.id||crmProfile?.user_id);
+  const ownWarehouse=result.warehouses.find(w=>w.owner_id===owner)?.id;
+  const awaiting=(result.purchases||[]).filter(p=>p.warehouse_id===ownWarehouse&&!p.received_at).length;
+  node.textContent=(stamp==null?'Остатки ещё не вносили':'Последнее внесение · '+responseTime.format(stamp))
+    +(awaiting?' · Принять товар: '+awaiting:'');
  }catch(e){if(root.isConnected)node.textContent='Дата внесения пока недоступна';}
 }
 function masterLayout(person,w){

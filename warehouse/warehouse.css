@@ -213,6 +213,13 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
  .wh-matrix tr>th:first-child{width:130px;min-width:130px}
 }
 .wh-receipt-preview{margin-top:14px;padding-top:10px;border-top:1px solid var(--divider)}
+.wh-master-receipts>p.muted{font-size:12px;line-height:1.45;color:var(--text3,#6e7b74);margin:2px 0 10px}
+.wh-receive-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border,#dce4df)}
+.wh-receive-item>div{min-width:0;flex:1}
+.wh-receive-item b,.wh-arrival-single b{display:block;font-size:14px;color:var(--text1,#263c34)}
+.wh-receive-item small,.wh-arrival-single small{display:block;font-size:11px;line-height:1.4;color:var(--text3,#6e7b74);margin-top:3px}
+#warehouse-root .wh-receive-item .btn{flex:none;padding:0 12px;background:var(--accent,#365e53);color:var(--on-accent,#fff);font-weight:600}
+.wh-arrival-single{margin:0 0 8px}
 .wh-receipt-preview summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:600}
 .wh-receipt-preview summary b{margin-left:5px;color:var(--accent)}
 .wh-receipt-list li>div{min-width:0;overflow-wrap:anywhere}

@@ -128,11 +128,13 @@ async function mount(){
    pending=restored||null;
    recoverInventoryDraft(pending);
    if(pending?.payload.op==='purchase_received')view='receipts';
+   if(pending?.payload.op==='stock_arrival'&&pending.payload.items?.some(item=>item.ordered_at))view='receive';
    if(pending&&(pending.queuedItems||pending.payload.op==='inventory')){selected=pending.payload.warehouse_id;view='masters';}
   }
  }catch(e){if(key!==ownerKey)return;error=e.message;}
  paint();
  await load();
+ if(key===ownerKey&&data&&!data.admin&&view==='overview'&&pendingPurchases(data).length){view='receive';paint();}
  if(receipt?.material&&key===ownerKey&&host()&&data?.admin&&!pending&&!error){
   const entry=pendingPurchases(data).find(({w,m})=>w.id===receipt.warehouse&&m.id===receipt.material);
   if(entry)receiveDialog(entry);
@@ -162,8 +164,11 @@ function paint(){const h=host();if(!h)return;if(isPreviewMode){h.innerHTML='<div
    hydratePhotos();
    return;
  }
- h.innerHTML+=`<div class="wh-navigation">${data.admin?`<nav class="wh-tabs" aria-label="Разделы склада">${[['overview','Обзор'],['materials','Материалы'],['masters','По мастерам'],['receipts','Поставки'],['history','История']].map(([id,t])=>button(t,'view',`data-view="${id}" aria-pressed="${view===id}"`)).join('')}</nav>`:''}<button type="button" class="wh-reload" data-action="reload" aria-label="Обновить данные" title="Обновить данные">↻</button></div>`;
- h.innerHTML+=data.admin?(view==='materials'?catalog():view==='history'?history():view==='masters'?master():view==='receipts'?receipts():overview()):master();
+ const awaiting=data.admin?0:pendingPurchases(data).length;
+ h.innerHTML+=`<div class="wh-navigation"><nav class="wh-tabs" aria-label="Разделы склада">${data.admin
+   ?[['overview','Обзор'],['materials','Материалы'],['masters','По мастерам'],['receipts','Поставки'],['history','История']].map(([id,t])=>button(t,'view',`data-view="${id}" aria-pressed="${view===id}"`)).join('')
+   :[['masters','Мой склад'],['receive','Принять товар'+(awaiting?' · '+awaiting:'')]].map(([id,t])=>button(t,'view',`data-view="${id}" aria-pressed="${(view==='receive'?'receive':'masters')===id}"`)).join('')}</nav><button type="button" class="wh-reload" data-action="reload" aria-label="Обновить данные" title="Обновить данные">↻</button></div>`;
+ h.innerHTML+=data.admin?(view==='materials'?catalog():view==='history'?history():view==='masters'?master():view==='receipts'?receipts():overview()):(view==='receive'?masterReceipts():master());
  h.querySelectorAll('button,input,select,textarea').forEach(n=>{if(busy||pending||loading)n.disabled=n.dataset.action!=='retry'||busy||loading;});
  hydratePhotos();
 }
@@ -265,6 +270,16 @@ function receipts(){
  const list=pendingPurchases(data);
  return '<section class="wh-panel"><h2>Уже заказанные позиции · '+list.length+'</h2>'+receiptRows(list,'receive-purchase')+'</section>';
 }
+function masterReceipts(){
+ const w=warehouse(),list=pendingPurchases(data).filter(entry=>entry.w.id===w?.id);
+ if(!data.stock_arrivals_supported)return '<section class="wh-panel"><h2>Принять товар</h2><p class="wh-empty">Приёмка пока недоступна. Сообщите Александре.</p></section>';
+ return '<section class="wh-panel wh-master-receipts"><h2>Принять товар · '+list.length+'</h2>'
+  +'<p class="muted">Товары, которые Александра отметила как заказанные для вас. Укажите, сколько пришло; остаток на складе обновится после сохранения.</p>'
+  +(list.length?'<div class="wh-receive-list">'+list.map(({w,m,p,b})=>`<article class="wh-receive-item">
+    <div><b>${escape(m.name)}</b><small>Заказано ${date(p.ordered_at)} · Сейчас: ${escape(balanceText(b,m.unit,stockScale(m)))}</small></div>
+    ${button('Принять', 'receive-ordered',`data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}" aria-label="Принять: ${escape(m.name)}"`)}
+   </article>`).join('')+'</div>':'<p class="wh-empty">Сейчас нет товаров, ожидающих приёмки.</p>')+'</section>';
+}
 async function mountPurchasePreview(root,onCount){
  if(!root.isConnected||role!=='manager'||isPreviewMode)return;
  root.innerHTML='<div class="mw-heading"><h2>К закупке</h2><button type="button" class="btn btn-sm btn-secondary" data-open-stock>Открыть склад</button></div><div data-preview-stock role="status">Загружаем остатки…</div>';
@@ -363,11 +378,12 @@ function master(asMaster=false){
   +'<li>Откройте категорию и нажмите на остаток нужного материала.</li>'
   +'<li>Введите фактическое количество в указанной единице. Для тканей одежды, букле, плюша и полиграфии выберите оценку. Если материала нет, укажите 0 или выберите «Нет в наличии».</li>'
   +'<li>Нажмите «Сохранить». Дождитесь подтверждения. Если количество прежнее, сохраните его как есть, чтобы обновить дату сверки.</li>'
-  +'<li>Раз в две недели сверяйте все позиции. Когда придут материалы, откройте «Поступление» и укажите, сколько пришло.</li></ol></details>';
+  +'<li>Раз в две недели сверяйте все позиции. Когда придёт заказанный товар, откройте «Принять товар» и укажите, сколько пришло. Для незапланированных поступлений используйте «Поступление без заказа».</li></ol></details>';
  const stock=rows(w);
  if(!stock.length)return h+'<p class="wh-empty">Материалы появятся здесь после назначения.</p>';
  const ss=session(w),checked=new Set(data.lines.filter(l=>l.session_id===ss?.id).map(l=>l.material_id));
- if(data.stock_arrivals_supported)h+=`<div class="wh-toolbar wh-arrival-toolbar">${button('Поступление','stock-arrival',asMaster?'disabled':'')}</div>`;
+ if(data.stock_arrivals_supported&&(admin||stock.some(({m})=>!purchaseFor(w,m)||purchaseFor(w,m).received_at)))
+  h+=`<div class="wh-toolbar wh-arrival-toolbar">${button('Поступление без заказа','stock-arrival',asMaster?'disabled':'')}</div>`;
  h+=`<div class="wh-count-summary"><b>${escape(own(w))}</b><span>${ss?`Сверено ${checked.size} из ${ss.required_ids.length}`:escape(summary(w))}</span></div>`;
  for(const [scale,title,ranges] of [['fabric','Как оценить остаток ткани',stockLevels],['print','Как оценить остаток полиграфии',printRanges]]){
   if(!stock.some(({m})=>stockScale(m)===scale))continue;
@@ -610,15 +626,18 @@ function arrivalLevels(balance,scale,received){
  return Object.entries(bounds).filter(([, [lower,upper]])=>
   lower<=rounded(max+received)&&upper>=rounded(min+received)).map(([level])=>level);
 }
-function arrivalDialog(w){
- const stock=rows(w).sort((a,b)=>compareMaterials(a.m,b.m));
+function arrivalDialog(w,onlyMaterialId=''){
+ const stock=rows(w).filter(({m})=>onlyMaterialId?m.id===onlyMaterialId:data.admin||!purchaseFor(w,m)||!!purchaseFor(w,m).received_at)
+  .sort((a,b)=>compareMaterials(a.m,b.m));
+ if(!stock.length)throw Error('Материал больше не назначен. Обновите склад.');
  const entries=stock.map(({m,b})=>{
   const scale=stockScale(m),purchase=purchaseFor(w,m),waiting=purchase&&!purchase.received_at;
   const needsGrade=scale==='plush'||(scale&&b?.quantity==null);
   const title=escape(m.name),unit=escape(m.unit);
   return `<div class="wh-arrival-row" data-arrival-id="${escape(m.id)}">
-   <label class="wh-check"><input type="checkbox" data-arrival-select><span><b>${title}</b><small>Было: ${escape(balanceText(b,m.unit,scale))}${waiting?' · Заказано '+shortDate(purchase.ordered_at):''}</small></span></label>
-   <div class="wh-arrival-fields" hidden>
+   <label class="wh-check" ${onlyMaterialId?'hidden':''}><input type="checkbox" data-arrival-select ${onlyMaterialId?'checked':''}><span><b>${title}</b><small>Было: ${escape(balanceText(b,m.unit,scale))}${waiting?' · Заказано '+shortDate(purchase.ordered_at):''}</small></span></label>
+   ${onlyMaterialId?`<div class="wh-arrival-single"><b>${title}</b><small>Заказано ${date(purchase?.ordered_at)} · Сейчас: ${escape(balanceText(b,m.unit,scale))}</small></div>`:''}
+   <div class="wh-arrival-fields" ${onlyMaterialId?'':'hidden'}>
     <label>Пришло (${unit})<input data-arrival-qty inputmode="decimal" aria-label="Пришло: ${title}, ${unit}"></label>
     ${needsGrade?`<label data-arrival-grade-label>Итоговая оценка<select data-arrival-grade aria-label="Итоговая оценка: ${title}"></select></label>`
       :b?.quantity==null?`<label>Всего после поступления (${unit})<input data-arrival-total inputmode="decimal" aria-label="Всего после поступления: ${title}, ${unit}"></label>`:''}
@@ -627,7 +646,7 @@ function arrivalDialog(w){
    </div>
   </div>`;
  }).join('');
- const dlg=dialog('Поступление',`<input type="search" data-arrival-search aria-label="Найти материал" placeholder="Название или артикул">
+ const dlg=dialog(onlyMaterialId?'Принять товар':'Поступление',`<input type="search" data-arrival-search aria-label="Найти материал" placeholder="Название или артикул" ${onlyMaterialId?'hidden':''}>
   <div class="wh-arrival-list">${entries}<p data-arrival-empty hidden>Материалы не найдены.</p></div>`,async (_,form)=>{
   if(pending?.payload.op==='stock_arrival'){await command(null,true);return;}
   const items=[];
@@ -664,7 +683,8 @@ function arrivalDialog(w){
   }
  });
  dlg.classList.add('wh-arrival-dialog');
- dlg.setAttribute('aria-label','Поступление');
+ dlg.setAttribute('aria-label',onlyMaterialId?'Принять товар':'Поступление');
+ if(onlyMaterialId)dlg.querySelector('[type=submit]').textContent='Принять товар';
  const controls=[...dlg.querySelectorAll('[data-arrival-id]')];
  const search=dlg.querySelector('[data-arrival-search]');
  search.oninput=()=>{
@@ -698,6 +718,7 @@ function arrivalDialog(w){
   };
   check.onchange=()=>{fields.hidden=!check.checked;if(check.checked){update();qty.focus();}else search.oninput();};
   qty.oninput=update;
+  if(onlyMaterialId){update();qty.focus();}
  }
 }
 function receiveDialog(row){
@@ -853,6 +874,13 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
  }
  if(a==='cancel-stock'){delete draft[btn.dataset.id];editingStock='';paint();return;}
  if(a==='stock-arrival'&&w&&data.stock_arrivals_supported){saveNotice=null;paint();arrivalDialog(w);return;}
+ if(a==='receive-ordered'&&w&&data.stock_arrivals_supported){
+  if(btn.dataset.warehouse!==w.id)throw Error('Этот товар относится к другому складу');
+  const entry=pendingPurchases(data).find(({w,m})=>w.id===btn.dataset.warehouse&&m.id===btn.dataset.material);
+  if(entry)arrivalDialog(w,entry.m.id);
+  else throw Error('Товар уже принят или заказ изменился. Обновите склад.');
+  return;
+ }
  if(a==='receive-purchase'){
   const entry=pendingPurchases(data).find(({w,m})=>w.id===btn.dataset.warehouse&&m.id===btn.dataset.material);
   if(entry)receiveDialog(entry);
