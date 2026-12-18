@@ -593,14 +593,24 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .order-recipient-pay-label{font-weight:600}
 .order-recipient-pay-item{display:inline-flex;gap:4px;align-items:baseline;white-space:nowrap}
 .order-recipient-pay-item b{font-size:11px;color:var(--text2)}
+.order-client-phone{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:12px;color:var(--text2)}
+.order-client-phone a{color:var(--accent);font-weight:600;text-decoration:none}
+.order-client-phone button{padding:2px 6px;font-size:11px}
+.order-card-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 16px 0}
+.sewing-priority{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--text3)}
+.sewing-priority strong{color:var(--text1);font-size:12px}
+.sewing-priority button{width:28px;height:28px;padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--card);color:var(--accent);font:inherit;font-size:16px;cursor:pointer}
+.sewing-priority button:disabled{opacity:.35;cursor:default}
+.master-priority-queue{background:var(--card);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.master-priority-queue summary{font-size:13px;font-weight:700;cursor:pointer;color:var(--text1)}
+.master-priority-queue p{font-size:11px;color:var(--text3);margin:0 0 7px}
+.master-priority-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--border);font-size:12px}
+.master-priority-row span:nth-child(2){flex:1;min-width:0}
+.sewing-priority-button{width:28px;height:28px;padding:0;border:1px solid var(--border2);border-radius:8px;background:var(--card);color:var(--accent);font:inherit;font-size:16px;cursor:pointer}
+.sewing-priority-button:disabled{opacity:.35;cursor:default}
 .order-waybill{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin-top:8px;font-size:11px;color:var(--text3)}
 .order-waybill b{font-size:12px;color:var(--accent);overflow-wrap:anywhere}
 .order-waybill .btn{padding:3px 7px;font-size:10px}
-.order-cost-breakdown{padding:10px 16px;border-bottom:1px solid var(--border);font-size:12px}
-.order-cost-breakdown summary{cursor:pointer;color:var(--text3);font-weight:600}
-.order-cost-breakdown-body{display:grid;gap:5px;margin-top:9px}
-.order-cost-breakdown-body div{display:flex;justify-content:space-between;gap:10px}
-.order-cost-breakdown-body b{color:var(--text2)}
 .order-passport{margin:8px 0 0;border-top:1px solid var(--border)}
 .order-passport-item{padding:9px 0 3px}
 .order-passport-item+.order-passport-item{border-top:1px solid var(--border)}
@@ -2357,8 +2367,64 @@ function orderNeedsClothes(o){
   });
 }
 
+// Очередь сдачи не связана с признаком «Срочно» и не меняет расчёт зарплаты.
+// На перемещение сохраняется только один заказ: параллельные правки других
+// заказов мастера не перезаписываются.
+function sewingPriorityAllowed(o){
+  return o&&(o.status==='work'||o.status==='nextweek')&&!isPreviewMode
+    &&(canManageOrders()||(role==='master'&&o.master===masterName));
+}
+function defaultSewingOrder(a,b){
+  var da=planDate(a),db=planDate(b);
+  if(da&&db&&da.getTime()!==db.getTime())return da-db;
+  if(da&&!db)return -1;
+  if(!da&&db)return 1;
+  return (a.created||0)-(b.created||0)||String(a.id).localeCompare(String(b.id));
+}
+function weeklyPriorityOrders(master,status){
+  if(status!=='work'&&status!=='nextweek')return [];
+  var baseline=orders.filter(function(o){return o.master===master&&o.status===status;}).sort(defaultSewingOrder);
+  var ranks=new Map(baseline.map(function(o,i){return [o.id,(i+1)*1024];}));
+  function rank(o){return o.sewingPriorityMaster===master&&o.sewingPriorityStatus===status&&Number.isFinite(Number(o.sewingPriority))
+    ?Number(o.sewingPriority):ranks.get(o.id);}
+  return baseline.sort(function(a,b){return rank(a)-rank(b)||defaultSewingOrder(a,b);});
+}
+function sewingPriorityRank(o){
+  var list=weeklyPriorityOrders(o.master,o.status),i=list.findIndex(function(x){return x.id===o.id;});
+  return {list:list,index:i};
+}
+function sewingPriorityControls(o){
+  if(o.status!=='work'&&o.status!=='nextweek')return '';
+  var p=sewingPriorityRank(o),can=sewingPriorityAllowed(o),label=o.status==='work'?'Очередь недели':'Очередь следующей недели';
+  return '<div class="sewing-priority" aria-label="'+label+'"><span>'+label+':</span><strong>'+(p.index+1)+' из '+p.list.length+'</strong>'
+    +(can?'<button type="button" title="Сдать раньше" aria-label="Поднять заказ '+uiText(o.num)+' в очереди" data-oid="'+uiText(o.id)+'" onclick="event.stopPropagation();moveSewingPriority(this.dataset.oid,-1)"'+(p.index<=0?' disabled':'')+'>↑</button>'
+      +'<button type="button" title="Сдать позже" aria-label="Опустить заказ '+uiText(o.num)+' в очереди" data-oid="'+uiText(o.id)+'" onclick="event.stopPropagation();moveSewingPriority(this.dataset.oid,1)"'+(p.index<0||p.index>=p.list.length-1?' disabled':'')+'>↓</button>':'')+'</div>';
+}
+async function moveSewingPriority(id,dir){
+  var o=orders.find(function(x){return x.id===id;});
+  if(!sewingPriorityAllowed(o)||![1,-1].includes(dir))return;
+  var p=sewingPriorityRank(o),target=p.index+dir;
+  if(target<0||target>=p.list.length)return;
+  var baseline=orders.filter(function(x){return x.master===o.master&&x.status===o.status;}).sort(defaultSewingOrder);
+  var ranks=new Map(baseline.map(function(x,i){return [x.id,(i+1)*1024];}));
+  var rank=function(x){return x.sewingPriorityMaster===o.master&&x.sewingPriorityStatus===o.status&&Number.isFinite(Number(x.sewingPriority))?Number(x.sewingPriority):ranks.get(x.id);};
+  var before=dir<0?p.list[target-1]:p.list[target],after=dir<0?p.list[target]:p.list[target+1];
+  var lo=before?rank(before):rank(after)-1024,hi=after?rank(after):rank(before)+1024;
+  o.sewingPriority=(lo+hi)/2;
+  o.sewingPriorityMaster=o.master;o.sewingPriorityStatus=o.status;
+  var ok=await saveOrders(orders);
+  renderTab(tab);
+  toast(ok?'Очередь сохранена':'Очередь ждёт синхронизации. Проверьте связь.');
+}
+
 function getFilteredOrders(){
   var hasSearch=!!search;
+  var sewingIndices=new Map();
+  if(fSort==='sewing'){
+    var groups=new Set(orders.filter(function(o){return o.status==='work'||o.status==='nextweek';})
+      .map(function(o){return JSON.stringify([o.master,o.status]);}));
+    groups.forEach(function(key){var pair=JSON.parse(key);weeklyPriorityOrders(pair[0],pair[1]).forEach(function(o,i){sewingIndices.set(o.id,i);});});
+  }
   return orders.filter(function(o){
     var isArchived=o.status==='archived';
     // Поиск показывает всё. Без поиска: обычный режим скрывает архив, режим архива показывает только архив.
@@ -2375,6 +2441,14 @@ function getFilteredOrders(){
     if(hasSearch){var q=search.toLowerCase();if(!o.num.toLowerCase().includes(q)&&!(o.client||'').toLowerCase().includes(q)&&!(o.toys||'').toLowerCase().includes(q))return false;}
     return true;
   }).sort(function(a,b){
+    if(fSort==='sewing'){
+      var sa=a.status==='work'?0:a.status==='nextweek'?1:2,sb=b.status==='work'?0:b.status==='nextweek'?1:2;
+      if(sa!==sb)return sa-sb;
+      if(sa<2){
+        var m=String(a.master||'').localeCompare(String(b.master||''));if(m)return m;
+        return (sewingIndices.get(a.id)||0)-(sewingIndices.get(b.id)||0);
+      }
+    }
     if(fSort==='date')return b.created-a.created;
     if(fSort==='date_asc')return a.created-b.created;
     if(fSort==='deadline'){
@@ -2426,7 +2500,7 @@ function tplList(){
   var statusLabel=fStatus==='all'?'Статусы':(STATUSES[fStatus]?STATUSES[fStatus].label:'Статусы');
   var monthLabel=fMonth==='all'?'Месяц':moLbl(fMonth);
   var masterLabel=fMaster==='all'?'Мастер':fMaster;
-  var sortLabels={date:'Сначала новые',date_asc:'Сначала старые',deadline:'Срок',margin:'Маржа'};
+  var sortLabels={date:'Сначала новые',date_asc:'Сначала старые',deadline:'Срок',sewing:'Очередь пошива',margin:'Маржа'};
   var archCnt=orders.filter(function(o){return o.status==='archived'&&!isRehomeOrder(o);}).length;
 
   var html='';
@@ -2792,6 +2866,11 @@ function orderCard(o,workload){
   info.push(moStr);
   if(o.deliveryDay)info.push('до '+o.deliveryDay+'-го');
   html+='<div style="font-size:12px;color:var(--text3);margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px">'+info.join('<span style="color:var(--border2)"> · </span>')+'</div>';
+  if(canFinance){
+    var dial=String(o.phone||'').replace(/[^\d+]/g,'');
+    html+='<div class="order-client-phone" onclick="event.stopPropagation()"><span>Телефон:</span>'
+      +(dial?'<a href="tel:'+uiText(dial)+'">'+uiText(o.phone)+'</a><button type="button" class="btn btn-ghost" data-val="'+uiText(o.phone)+'" onclick="copyField(this.dataset.val,this)">Копировать</button>':'<span>не указан</span>')+'</div>';
+  }
   html+='</div>';
   // Стрелка
   var noteCount=(o.notes||[]).length;
@@ -2806,6 +2885,11 @@ function orderCard(o,workload){
       +'<label>Мастер<select data-oid="'+uiText(o.id)+'" onchange="quickSetMaster(this.dataset.oid,this.value)"><option value="" disabled'+(!o.master?' selected':'')+'>Не назначен</option>'+quickMasters.map(function(m){return '<option value="'+uiText(m)+'"'+(m===o.master?' selected':'')+'>'+uiText(weekLabels?.get(m)||m)+'</option>';}).join('')+'</select></label>'
       +'<div class="order-quick-status"><span>Статус</span><button type="button" class="order-quick-status-trigger" data-oid="'+uiText(o.id)+'" onclick="openQuickStatusEdit(this.dataset.oid)" aria-label="Изменить статус заказа '+uiText(o.num)+' · '+uiText(st.label)+'" title="'+uiText(st.label)+'">'+uiText(st.label)+'</button></div>'
       +'</div>';
+  }
+  if(canEdit||o.status==='work'||o.status==='nextweek'){
+    html+='<div class="order-card-tools">'
+      +(canEdit?'<button type="button" class="btn btn-sm btn-secondary" data-oid="'+uiText(o.id)+'" onclick="openEdit(this.dataset.oid)">Редактировать</button>':'')
+      +sewingPriorityControls(o)+'</div>';
   }
 
   html+='<div class="order-card-body'+(canFinance?' has-finance':'')+'"><div class="order-card-content">';
@@ -2833,7 +2917,7 @@ function orderCard(o,workload){
       +'<div class="order-pay-bar" role="progressbar" aria-label="Оплачено '+fmt(paidAmount)+' из '+fmt(oPrice)+'" aria-valuemin="0" aria-valuemax="'+Math.max(1,oPrice)+'" aria-valuenow="'+Math.min(paidAmount,Math.max(1,oPrice))+'"><i style="width:'+paymentPct+'%"></i></div>'
       +'<div class="order-pay-meta"><span>Оплачено <b>'+fmt(paidAmount)+'</b></span><span class="'+(rest?'is-due':'')+'">Осталось <b>'+fmt(rest)+'</b></span></div>';
     if(margin!==null)html+='<div class="order-margin-inline'+(margin<0?' is-negative':'')+'"><span>Маржа после налога</span><b>'+fmt(margin)+'</b><small>· '+marginPct+'% от стоимости</small></div>';
-    if(role==='director'){
+    if(role==='director'||role==='manager'){
       var orderCosts=calcCosts(o),orderDividend=officeEligible(o)?calcDividend(o):0;
       html+='<div class="order-recipient-pay" aria-label="План выплат по заказу"><span class="order-recipient-pay-label">По плану получат:</span>'
         +'<span class="order-recipient-pay-item">'+uiText(o.master||'Мастер')+' <b>'+fmt(calcMasterPay(o))+'</b></span>'
@@ -2894,14 +2978,6 @@ function orderCard(o,workload){
   }
   html+='</div>';
 
-  if(role==='manager'){
-    html+='<details class="order-cost-breakdown"><summary>Расчёт зарплат по заказу</summary><div class="order-cost-breakdown-body">'
-      +'<div><span>ЗП '+uiText(o.master||'мастера')+'</span><b>'+fmt(calcMasterPay(o))+'</b></div>';
-    if(role==='manager')html+='<div><span>ЗП Саши</span><b>'+fmt(calcCosts(o).sasha)+'</b></div>';
-    if(masterCfg(o.master).advancePct>0&&o.advancePaid)html+='<div><span>Аванс мастеру</span><b>Выплачен</b></div>';
-    html+='</div></details>';
-  }
-
   if(canFinance&&o.advancePaid&&!isPreviewMode){
     html+='<div style="padding:10px 16px"><button class="btn btn-sm btn-secondary" data-id="'+uiText(o.id)+'" data-type="advance" onclick="undoPayBtn(this)">Отменить аванс</button></div>';
   }
@@ -2933,7 +3009,6 @@ function orderCard(o,workload){
     if(!o.sdek)html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="markSdek(this.dataset.oid)">СДЭК ✓</button>';
     if(closed)
       html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="reopenOrder(this.dataset.oid)">Открыть</button>';
-    html+='<button class="btn btn-sm btn-secondary" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="openEdit(this.dataset.oid)">Изменить</button>';
     if(canMoveToRehome(o))html+='<button type="button" class="btn btn-sm btn-ghost" style="margin-top:14px" data-oid="'+uiText(o.id)+'" onclick="moveToRehome(this.dataset.oid,this)">Найти новых родителей</button>';
     if(o.status==='archived')
       html+='<button class="btn btn-sm btn-ghost" style="font-size:11px;margin-top:14px" data-oid="'+o.id+'" onclick="unarchiveOrder(this.dataset.oid,this)">'+(isRehomeOrder(o)?'Вернуть в план':'Вернуть из архива')+'</button>';
@@ -6238,7 +6313,11 @@ function tplMyWeek(targetMaster){
   var colIdx=WEEK_COLUMNS.findIndex(function(c){return c.key===weekCol;});
   if(colIdx<0){colIdx=0;weekCol=WEEK_COLUMNS[0].key;}
   var col=WEEK_COLUMNS[colIdx];
-  var list=board.filter(col.match).sort(function(a,b){return (a.deliveryDay||99)-(b.deliveryDay||99);});
+  var orderedWeek=weeklyPriorityOrders(targetMaster,'work');
+  var list=board.filter(col.match).sort(function(a,b){
+    var ai=orderedWeek.findIndex(function(x){return x.id===a.id;}),bi=orderedWeek.findIndex(function(x){return x.id===b.id;});
+    return ai>=0&&bi>=0?ai-bi:(a.deliveryDay||99)-(b.deliveryDay||99);
+  });
 
   if(!list.length){html+='<div class="empty">Здесь пока пусто</div>';return html;}
 
@@ -6274,6 +6353,7 @@ function tplMyWeek(targetMaster){
       +(o.urgent?'<span class="badge b-urgent">Срочно</span>':'')
       +(role!=='master'&&o.deliveryDay?'<span style="font-size:12px;color:var(--text3);margin-left:auto">сдать до '+o.deliveryDay+'-го</span>':'')
       +'</div>'
+      +sewingPriorityControls(o)
       +body
       +'<div style="display:flex;gap:8px;margin-top:12px">'
       +(colIdx>0&&!(role==='master'&&o.status==='ready')?'<button class="btn btn-sm btn-secondary" style="flex:1;justify-content:center" data-oid="'+o.id+'" onclick="event.stopPropagation();moveWeekCard(this.dataset.oid,-1)">Назад</button>':'')
@@ -6301,6 +6381,10 @@ function tplMaster(){
     if(fMonth!=='all'&&o.month!==fMonth)return false;
     return true;
   }).sort(function(a,b){
+    if(a.status===b.status&&(a.status==='work'||a.status==='nextweek')){
+      var queue=weeklyPriorityOrders(masterName,a.status);
+      return queue.findIndex(function(x){return x.id===a.id;})-queue.findIndex(function(x){return x.id===b.id;});
+    }
     // Сначала — у кого раньше срок сдачи (месяц+день, не просто число дня).
     // Без срока — в конец, среди них по дате добавления заказа (кто раньше взят).
     var da=planDate(a), db=planDate(b);
@@ -6333,6 +6417,20 @@ function tplMaster(){
     +(sdekReadyOrders.length?'<button type="button" class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="navigateApp(\'sdek\')">Открыть СДЭК</button>':'')
     +'</section>'
     +'<div style="font-size:11px;color:var(--text3);margin:0 2px 10px">'+masterEncouragements[encouragementIndex]+'</div>';
+  if(!showArchive){
+    ['work','nextweek'].forEach(function(status){
+      var queue=weeklyPriorityOrders(masterName,status);if(!queue.length)return;
+      var title=status==='work'?'Эта неделя':'Следующая неделя';
+      html+='<details class="master-priority-queue" data-priority-status="'+status+'"'+(window.priorityQueueOpen&&window.priorityQueueOpen[status]?' open':'')+' ontoggle="window.priorityQueueOpen=window.priorityQueueOpen||{};window.priorityQueueOpen[this.dataset.priorityStatus]=this.open"><summary>Очередь сдачи · '+title+' · '+queue.length+'</summary>'
+        +'<p>Поднимайте заказ, который нужно сдать раньше. Срочность и зарплата не меняются.</p>';
+      queue.forEach(function(o,i){
+        html+='<div class="master-priority-row"><strong>'+(i+1)+'</strong><span>'+uiText(o.num)+' · '+uiText(orderToyLabel(o))+'</span>'
+          +'<button type="button" class="sewing-priority-button" data-oid="'+uiText(o.id)+'" aria-label="Поднять '+uiText(o.num)+'" onclick="moveSewingPriority(this.dataset.oid,-1)"'+(i===0?' disabled':'')+'>↑</button>'
+          +'<button type="button" class="sewing-priority-button" data-oid="'+uiText(o.id)+'" aria-label="Опустить '+uiText(o.num)+'" onclick="moveSewingPriority(this.dataset.oid,1)"'+(i===queue.length-1?' disabled':'')+'>↓</button></div>';
+      });
+      html+='</details>';
+    });
+  }
   // Инструкция по статусам (раскрывающаяся)
   var hOpen=window.svetaHelpOpen;
   html+='<div style="background:var(--card);border-radius:12px;margin-bottom:10px;box-shadow:var(--sh)">'
@@ -6422,6 +6520,7 @@ function tplMaster(){
       +(o.urgent?'<span class="badge b-urgent">Срочно</span>':'')
       +'</div>'
       +'<div style="font-size:12px;color:var(--text3);margin-top:3px">'+orderQty(o)+' шт. · '+moLbl(o.month)+'</div>'
+      +sewingPriorityControls(o)
       +(o.status==='planned'?'<button type="button" class="order-master-sdek" data-oid="'+uiText(o.id)+'" onclick="openSdekOrder(this.dataset.oid)">Раздел СДЭК</button>':'')
       +'</div>'
       +paramsM
