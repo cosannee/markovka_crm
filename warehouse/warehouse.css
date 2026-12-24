@@ -178,7 +178,9 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-inline-stock{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;font-size:13px}
 .wh-inline-stock .wh-stock-meta{margin-top:2px;gap:2px 6px}
 .wh-stock-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px}
-#warehouse-root .wh-stock-actions [data-action="unchanged-stock"]{color:var(--accent,#365e53);background:transparent;padding:0 4px;min-height:32px;font-size:11px}
+#warehouse-root .wh-stock-actions [data-action="unchanged-stock"]{background:var(--accent,#a13e37);color:#fff;border:1px solid var(--accent,#a13e37);border-radius:11px;box-shadow:0 2px 0 rgba(68,39,33,.16);padding:0 12px;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+#warehouse-root .wh-stock-actions [data-action="unchanged-stock"]:active{transform:translateY(1px);box-shadow:none}
+#warehouse-root .wh-stock-actions [data-action="unchanged-stock"]:focus-visible{outline:2px solid var(--text,#302b26);outline-offset:3px}
 .wh-inline-stock>.wh-count-input,.wh-stock-purchase{grid-column:1/-1}
 .wh-stock-purchase{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .wh-purchase-date{font-size:12px;color:var(--accent,#365e53)}
