@@ -234,6 +234,8 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-receipt-list li>div{min-width:0;overflow-wrap:anywhere}
 .wh-receipt-list small{color:var(--text3)}
 .wh-receipt-list .btn{flex:none}
+.wh-receipt-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px}
+#warehouse-root .wh-receipt-actions [data-action="purchase-accounted"]{background:transparent;color:var(--accent,#a13e37);border:1px solid currentColor}
 @media(max-width:420px){#warehouse-root .wh-tabs .btn{font-size:11px;white-space:normal;line-height:1.15}}
 .wh-arrival-toolbar{margin:8px 0}
 #warehouse-root .wh-arrival-toolbar .btn{color:var(--accent,#853d32);font-weight:650}

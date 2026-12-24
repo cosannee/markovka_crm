@@ -272,6 +272,26 @@ await test('master receives a batch on their own warehouse once, with audited ba
  assert.equal(stock.sessions.length,catalog.sessions.filter(s=>s.warehouse_id===w.id).length);
  await db.exec('reset role');
 });
+await test('manager closes an already-accounted purchase without changing stock',async()=>{
+ await db.exec(fs.readFileSync(new URL('../warehouse/011-accounted-purchases.sql',import.meta.url),'utf8'));
+ await user(manager);
+ const current=await read(),previous=current.purchases.find(p=>p.warehouse_id===w.id&&p.material_id===material2);
+ assert.equal(current.purchase_accounted_supported,true);
+ await cmd({op:'purchase_ordered',warehouse_id:w.id,material_id:material2,ordered_at:previous?.ordered_at??null});
+ const ordered=(await read()).purchases.find(p=>p.warehouse_id===w.id&&p.material_id===material2);
+ const payload={op:'purchase_accounted',warehouse_id:w.id,material_id:material2,ordered_at:ordered.ordered_at};
+ const before=(await read()).balances.find(b=>b.warehouse_id===w.id&&b.material_id===material2);
+ await user(master);
+ await assert.rejects(cmd(payload),/Нет доступа/);
+ await user(manager);
+ await cmd(payload);
+ const after=await read(),balance=after.balances.find(b=>b.warehouse_id===w.id&&b.material_id===material2);
+ assert.deepEqual(balance,before);
+ assert.ok(after.purchases.find(p=>p.warehouse_id===w.id&&p.material_id===material2).received_at);
+ assert.ok(after.history.some(e=>e.action==='purchase_accounted'&&e.material_id===material2&&e.reason));
+ await assert.rejects(cmd(payload),/Статус поставки изменился/);
+ await db.exec('reset role');
+});
 await test('unchanged stock renews check date and rejects concurrent stale writes',async()=>{
  await user(master);
  const before=await read(),warehouse=before.warehouses[0],balance=before.balances.find(b=>b.warehouse_id===warehouse.id&&b.material_id===material2);

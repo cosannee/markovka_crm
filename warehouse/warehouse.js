@@ -265,12 +265,13 @@ function receiptRows(list,action){
  if(!list.length)return '<p class="mw-muted">Нет ожидаемых поставок.</p>';
  return '<ul class="wh-purchase-preview wh-receipt-list">'+list.map(({w,m,p})=>
   `<li><div><b>${escape(m.name)}</b><small>${escape(w.name)} · Заказано ${date(p.ordered_at)}</small></div>
-  ${button('Принять',action,`data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}" aria-label="Принять: ${escape(m.name)}, ${escape(w.name)}"`)}</li>`
+  <div class="wh-receipt-actions">${button('Принять',action,`data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}" aria-label="Принять: ${escape(m.name)}, ${escape(w.name)}"`)}
+  ${data.admin&&data.purchase_accounted_supported?button('Уже учтено','purchase-accounted',`data-warehouse="${escape(w.id)}" data-material="${escape(m.id)}" aria-label="Убрать из ожидаемых без изменения остатка: ${escape(m.name)}, ${escape(w.name)}"`):''}</div></li>`
  ).join('')+'</ul>';
 }
 function receipts(){
  const list=pendingPurchases(data);
- return '<section class="wh-panel"><h2>Уже заказанные позиции · '+list.length+'</h2>'+receiptRows(list,'receive-purchase')+'</section>';
+ return '<section class="wh-panel"><h2>Уже заказанные позиции · '+list.length+'</h2>'+(data.purchase_accounted_supported?'<p class="muted">Если товар уже внесли в остаток раньше, нажмите «Уже учтено». Остаток не изменится, позиция исчезнет из ожидающих приёмки.</p>':'')+receiptRows(list,'receive-purchase')+'</section>';
 }
 function masterReceipts(){
  const w=warehouse(),list=pendingPurchases(data).filter(entry=>entry.w.id===w?.id);
@@ -442,7 +443,7 @@ function master(asMaster=false){
    const badges=[
     short&&!waiting?'<span class="wh-stock-status wh-status-low">К закупке</span>':'',
     st==='stale'?'<span class="wh-stock-status wh-status-stale">Пора проверить</span>':'',
-    purchaseLabel(purchase),
+ purchaseLabel(purchase),
     b?`<span>Сверено ${shortDate(b.checked_at)}</span>`:'',
     !included?'<span>В следующей проверке</span>':''
    ].join('');
@@ -465,7 +466,7 @@ function master(asMaster=false){
  }
  return h;
 }
-function history(){const events=[...data.history,...older];return `<div class="wh-session-list">${data.sessions.map(s=>{const w=data.warehouses.find(w=>w.id===s.warehouse_id);return `<details class="card wh-box"><summary>${escape(w?own(w):'Мастер')} · ${s.completed_at?'Завершена':'Частичная проверка'}</summary><p>Начало: ${date(s.started_at)} · проверено ${s.checked_count??0} из ${s.required_ids.length}</p>${s.completed_at?`<p>Завершена: ${date(s.completed_at)}</p>`:''}</details>`;}).join('')}</div><p class="muted">История проверок, исправлений и настроек. По 100 записей на страницу.</p>${events.map(e=>{const m=data.materials.find(m=>m.id===e.material_id),w=data.warehouses.find(w=>w.id===e.warehouse_id);return `<article class="wh-history-row"><b>${escape(w?own(w):'Каталог')} · ${escape(m?.name||'Настройки')}</b><p>${date(e.happened_at)} · ${escape({inventory:'Инвентаризация',correct:'Исправление',material:'Материал',assignment:'Назначение',settings:'Периодичность',purchase_ordered:'Заказано',purchase_received:'Получено',stock_arrival:'Поступление'}[e.action]||e.action)}</p>${['inventory','correct'].includes(e.action)?`<p>${escape(balanceText(e.before_value,e.after_value?.unit,stockScale(m)))} → ${escape(balanceText(e.after_value,e.after_value?.unit,stockScale(m)))}</p>`:''}${['purchase_received','stock_arrival'].includes(e.action)&&e.after_value?.received_quantity!=null?`<p>Пришло ${escape(balanceText({quantity:e.after_value.received_quantity},e.after_value.unit))} · Остаток ${escape(balanceText(e.after_value,e.after_value.unit,stockScale(m)))}</p>`:''}${e.reason?`<p>Причина: ${escape(e.reason)}</p>`:''}${m&&e.action==='inventory'?procurement(m,true):''}</article>`;}).join('')}${events.length&&events.length%100===0?button('Ещё записи','history-more'):''}`;}
+function history(){const events=[...data.history,...older];return `<div class="wh-session-list">${data.sessions.map(s=>{const w=data.warehouses.find(w=>w.id===s.warehouse_id);return `<details class="card wh-box"><summary>${escape(w?own(w):'Мастер')} · ${s.completed_at?'Завершена':'Частичная проверка'}</summary><p>Начало: ${date(s.started_at)} · проверено ${s.checked_count??0} из ${s.required_ids.length}</p>${s.completed_at?`<p>Завершена: ${date(s.completed_at)}</p>`:''}</details>`;}).join('')}</div><p class="muted">История проверок, исправлений и настроек. По 100 записей на страницу.</p>${events.map(e=>{const m=data.materials.find(m=>m.id===e.material_id),w=data.warehouses.find(w=>w.id===e.warehouse_id);return `<article class="wh-history-row"><b>${escape(w?own(w):'Каталог')} · ${escape(m?.name||'Настройки')}</b><p>${date(e.happened_at)} · ${escape({inventory:'Инвентаризация',correct:'Исправление',material:'Материал',assignment:'Назначение',settings:'Периодичность',purchase_ordered:'Заказано',purchase_received:'Получено',purchase_accounted:'Уже учтено в остатке',stock_arrival:'Поступление'}[e.action]||e.action)}</p>${['inventory','correct'].includes(e.action)?`<p>${escape(balanceText(e.before_value,e.after_value?.unit,stockScale(m)))} → ${escape(balanceText(e.after_value,e.after_value?.unit,stockScale(m)))}</p>`:''}${['purchase_received','stock_arrival'].includes(e.action)&&e.after_value?.received_quantity!=null?`<p>Пришло ${escape(balanceText({quantity:e.after_value.received_quantity},e.after_value.unit))} · Остаток ${escape(balanceText(e.after_value,e.after_value.unit,stockScale(m)))}</p>`:''}${e.reason?`<p>Причина: ${escape(e.reason)}</p>`:''}${m&&e.action==='inventory'?procurement(m,true):''}</article>`;}).join('')}${events.length&&events.length%100===0?button('Ещё записи','history-more'):''}`;}
 function dialog(title,body,onSubmit){const dlg=document.createElement('dialog');dlg.className='wh-dialog';dlg.innerHTML=`<form><h2>${escape(title)}</h2>${body}<p class="wh-form-error" role="alert"></p><div class="wh-toolbar"><button type="button" class="btn" data-close>Отмена</button><button class="btn btn-primary" type="submit">Сохранить</button></div></form>`;document.body.append(dlg);dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.querySelector('form').onsubmit=async e=>{e.preventDefault();const btn=dlg.querySelector('[type=submit]');btn.disabled=true;try{await onSubmit(new FormData(e.target),dlg);dlg.close();}catch(err){dlg.querySelector('.wh-form-error').textContent=err.message;}finally{btn.disabled=false;}};dlg.showModal();return dlg;}
 const materialPhotoFormats={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
 const materialPhotoTarget=250*1024;
@@ -930,6 +931,15 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
  if(a==='receive-purchase'){
   const entry=pendingPurchases(data).find(({w,m})=>w.id===btn.dataset.warehouse&&m.id===btn.dataset.material);
   if(entry)receiveDialog(entry);
+  return;
+ }
+ if(a==='purchase-accounted'){
+  if(!data.admin||!data.purchase_accounted_supported)throw Error('Это действие пока недоступно');
+  const entry=pendingPurchases(data).find(({w,m})=>w.id===btn.dataset.warehouse&&m.id===btn.dataset.material);
+  if(!entry)throw Error('Поставка уже изменилась. Обновите склад.');
+  const dlg=dialog('Уже учтено в остатке',`<p>${escape(entry.m.name)} · ${escape(own(entry.w))}</p><p>Поставка исчезнет из ожидающих приёмки у мастера. Количество и дата проверки остатка не изменятся.</p>`,
+   ()=>command({op:'purchase_accounted',warehouse_id:entry.w.id,material_id:entry.m.id,ordered_at:entry.p.ordered_at}));
+  dlg.querySelector('[type=submit]').textContent='Убрать из ожидающих';
   return;
  }
  if(a==='purchase_ordered'){
