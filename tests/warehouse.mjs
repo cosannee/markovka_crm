@@ -272,6 +272,22 @@ await test('master receives a batch on their own warehouse once, with audited ba
  assert.equal(stock.sessions.length,catalog.sessions.filter(s=>s.warehouse_id===w.id).length);
  await db.exec('reset role');
 });
+await test('unchanged stock renews check date and rejects concurrent stale writes',async()=>{
+ await user(master);
+ const before=await read(),warehouse=before.warehouses[0],balance=before.balances.find(b=>b.warehouse_id===warehouse.id&&b.material_id===material2);
+ const assignment=before.assignments.find(a=>a.warehouse_id===warehouse.id&&a.material_id===material2);
+ const material=before.materials.find(m=>m.id===material2);
+ const sessionId=(await cmd({op:'start',warehouse_id:warehouse.id})).id;
+ const item={material_id:material2,quantity:balance.quantity,version:balance.version,assignment_version:assignment.version,material_version:material.version};
+ await cmd({op:'inventory',warehouse_id:warehouse.id,session_id:sessionId,items:[item]});
+ const after=(await read()).balances.find(b=>b.warehouse_id===warehouse.id&&b.material_id===material2);
+ assert.equal(after.quantity,balance.quantity);
+ assert.equal(after.version,balance.version+1);
+ assert.ok(Date.parse(after.checked_at)>=Date.parse(balance.checked_at));
+ const nextSessionId=(await cmd({op:'start',warehouse_id:warehouse.id})).id;
+ await assert.rejects(cmd({op:'inventory',warehouse_id:warehouse.id,session_id:nextSessionId,items:[item]}),/другом устройстве|изменились/);
+ await db.exec('reset role');
+});
 await test('migration refuses an existing warehouse',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/уже существует/);await db.exec('rollback');});
 await db.exec('alter schema crm_stock rename to stock_test_existing;alter table storage.objects disable row level security');
 await test('migration refuses unprotected photo storage',async()=>{await assert.rejects(db.exec(fs.readFileSync(new URL('../warehouse/001-warehouse.DRAFT.sql',import.meta.url),'utf8')),/RLS storage.objects/);await db.exec('rollback');});

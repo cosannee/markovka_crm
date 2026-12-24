@@ -410,7 +410,7 @@ function master(asMaster=false){
  h+='<details class="wh-guide"><summary>Как работать со складом</summary><ol>'
   +'<li>Откройте категорию и нажмите на остаток нужного материала.</li>'
   +'<li>Введите фактическое количество в указанной единице. Для тканей одежды, букле, плюша и полиграфии выберите оценку. Если материала нет, укажите 0 или выберите «Нет в наличии».</li>'
-  +'<li>Нажмите «Сохранить». Дождитесь подтверждения. Если количество прежнее, сохраните его как есть, чтобы обновить дату сверки.</li>'
+  +'<li>Если остаток не изменился, нажмите «Без изменений». Дата проверки обновится, прежнее количество сохранится. Если остаток изменился, выберите новое значение и нажмите «Сохранить».</li>'
   +'<li>Раз в две недели сверяйте все позиции. Когда придёт заказанный товар, откройте «Принять товар» и укажите, сколько пришло. Для незапланированных поступлений используйте «Поступление без заказа».</li></ol></details>';
  const stock=rows(w);
  if(!stock.length)return h+'<p class="wh-empty">Материалы появятся здесь после назначения.</p>';
@@ -448,7 +448,10 @@ function master(asMaster=false){
    ].join('');
    h+=`<article class="wh-stock wh-inline-stock ${short&&!waiting?'wh-low':''}">
     <div><b>${escape(m.name)}</b>${badges?`<div class="wh-stock-meta">${badges}</div>`:''}</div>
-    ${included?button(escape(stockLabel)+(asMaster?'':' ▾'),'edit-stock',attrs+` aria-label="Сверить остаток: ${escape(m.name)} — ${escape(stockLabel)}" aria-expanded="${expanded}" ${asMaster?'disabled':''}`):`<strong>${escape(stockLabel)}</strong>`}
+    <div class="wh-stock-actions">
+      ${included?button(escape(stockLabel)+(asMaster?'':' ▾'),'edit-stock',attrs+` aria-label="Сверить остаток: ${escape(m.name)} — ${escape(stockLabel)}" aria-expanded="${expanded}" ${asMaster?'disabled':''}`):`<strong>${escape(stockLabel)}</strong>`}
+      ${b&&included&&!asMaster&&!editingStock?button('Без изменений','unchanged-stock',attrs+` aria-label="Подтвердить без изменений: ${escape(m.name)}"`):''}
+    </div>
     ${expanded?`<div class="wh-count-input">
       ${d?.baseline===null?'<span class="wh-stock-status wh-status-stale">Сверьте значение с новым остатком</span>':''}
       ${control}${button('Сохранить','save',attrs)}${button('Отмена','cancel-stock',attrs)}</div>`:''}
@@ -906,6 +909,16 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
   return;
  }
  if(a==='cancel-stock'){delete draft[btn.dataset.id];editingStock='';paint();return;}
+ if(a==='unchanged-stock'){
+  const r=rows(w).find(r=>r.m.id===btn.dataset.id);
+  const s=session(w);
+  if(!r?.b||(s&&!s.required_ids.includes(r.m.id)))throw Error('Остаток ещё не проверен или материал не входит в эту проверку');
+  if(editingStock||Object.keys(draft).length)throw Error('Сначала сохраните или отмените открытое изменение остатка');
+  const item={...lineVersions(r),...(r.b.stock_level?{stock_level:r.b.stock_level}:{quantity:r.b.quantity})};
+  if(s)await command({op:'inventory',warehouse_id:w.id,session_id:s.id,items:[item]});
+  else await command({op:'start',warehouse_id:w.id},false,[item]);
+  return;
+ }
  if(a==='stock-arrival'&&w&&data.stock_arrivals_supported){saveNotice=null;paint();arrivalDialog(w);return;}
  if(a==='receive-ordered'&&w&&data.stock_arrivals_supported){
   if(btn.dataset.warehouse!==w.id)throw Error('Этот товар относится к другому складу');
@@ -949,7 +962,7 @@ async function click(e){const btn=e.target.closest('[data-action]');if(!btn||bus
  if(a==='history-more'){const events=[...data.history,...older],next=await rpc('crm_stock_read',{p_before:events.at(-1).id});older.push(...next.history);paint();}
  }catch(err){
   error=err.message;
-  if(a==='save'&&!saveNotice&&!pending)saveNotice={type:'error',title:'Остатки не сохранены',text:err.message};
+  if((a==='save'||a==='unchanged-stock')&&!saveNotice&&!pending)saveNotice={type:'error',title:'Остатки не сохранены',text:err.message};
   paint();
  }}
  global.CrmWarehouse={mount,mountPurchasePreview,number,status,escape};

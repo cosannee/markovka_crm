@@ -177,6 +177,8 @@ dialog.wh-assign-dialog[open]{display:flex;overflow:hidden}
 .wh-level-legend[open]>summary{margin-bottom:5px}
 .wh-inline-stock{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;font-size:13px}
 .wh-inline-stock .wh-stock-meta{margin-top:2px;gap:2px 6px}
+.wh-stock-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px}
+#warehouse-root .wh-stock-actions [data-action="unchanged-stock"]{color:var(--accent,#365e53);background:transparent;padding:0 4px;min-height:32px;font-size:11px}
 .wh-inline-stock>.wh-count-input,.wh-stock-purchase{grid-column:1/-1}
 .wh-stock-purchase{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .wh-purchase-date{font-size:12px;color:var(--accent,#365e53)}
