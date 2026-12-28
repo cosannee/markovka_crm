@@ -2747,7 +2747,7 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.heightCm)meta.push(it.heightCm+' см');
     if(it.gender)meta.push(({boy:'Мальчик',girl:'Девочка'}[it.gender]||it.gender));
     var clothing=useStructuredClothing(o.master)?ClothingFabric.read(it.clothes):{note:it.clothes},rows=[];
-    rows.push(['Цвет игрушки',toyColorHtml(it.toyColor)]);
+    rows.push(['Цвет игрушки',toyColorHtml(resolvedToyColor(it))]);
     if(clothing.coverall||clothing.collar){
       rows.push(['Комбинезон',clothing.coverall,true],['Воротничок',clothing.collar,true]);
     }
@@ -4079,7 +4079,7 @@ async function parseOrderWithAI(){
         toyType:it.toyType||'',weightG:it.weightG||'',heightCm:it.heightCm||'',count:it.count||1,
         price:it.price||'',embCount:it.embCount||0,embText:it.embText||'',
         bandOn:!!it.bandOn||!!it.bandColor,bandColor:it.bandColor||'',capOn:!!it.capOn||!!it.capColor,capColor:it.capColor||'',
-        clothes:it.clothes||'',gender:it.gender||'',comment:it.comment||''
+        clothes:it.clothes||'',gender:it.gender||'',comment:it.comment||'',toyColor:it.toyColor||''
       },v('fmas'));}).join('');
       renumberItems('items-container');refreshClothingStock();
       previewMasterPay();
@@ -4102,6 +4102,13 @@ function toyTypeOptions(sel){
 }
 function toyColorLabel(color){return ({gray:'Серый',white:'Белый',beige:'Бежевый'})[color]||'Цвет не указан';}
 function toyColorHtml(color){return '<span class="toy-color-value"><span class="toy-color-dot" data-color="'+uiText(color||'unknown')+'" aria-hidden="true"></span>'+uiText(toyColorLabel(color))+'</span>';}
+function resolvedToyColor(item){
+  var saved=canonicalToyColor(item&&item.toyColor);
+  if(saved)return saved;
+  var comment=String(item&&item.comment||'').trim();
+  var match=comment.match(/^(?:цвет\s+игрушки\s*[:=—-]\s*)?(сер(?:ый|ая|ое)|бел(?:ый|ая|ое)|бежев(?:ый|ая|ое))/i);
+  return canonicalToyColor(match&&match[1]);
+}
 function toyColorOptions(selected){
   var group='toy-color-'+uid();
   return '<div class="toy-color-options" role="radiogroup" aria-label="Цвет игрушки">'
@@ -4118,7 +4125,7 @@ function itemBlockHtml(d,master){
     +'</div>'
     +'<div class="form-grid">'
     +'<div class="fg"><label>Тип игрушки</label><select class="it-toy" onchange="updateBearOnlyOption(this.closest(\'.item-block\').parentElement.id)">'+toyTypeOptions(d.toyType)+'</select></div>'
-    +'<div class="fg"><label>Цвет игрушки</label>'+toyColorOptions(d.toyColor)+'</div>'
+    +'<div class="fg"><label>Цвет игрушки</label>'+toyColorOptions(resolvedToyColor(d))+'</div>'
     +'<div class="fg"><label>Количество</label><input class="it-count" type="number" min="1" value="'+(d.count||1)+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Вес (г)</label><input class="it-wg" type="number" placeholder="3200" value="'+(d.weightG||'')+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Рост (см)</label><input class="it-hcm" type="number" placeholder="56" value="'+(d.heightCm||'')+'"></div>'
