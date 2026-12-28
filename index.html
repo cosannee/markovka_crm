@@ -633,6 +633,17 @@ body.has-save-bar .page-shell{padding-bottom:calc(var(--nav-height) + env(safe-a
 .order-clothes-value{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .order-clothes-edit{flex:0 0 auto;border:0;border-radius:7px;background:var(--bg2);color:var(--accent);font:inherit;font-size:12px;font-weight:700;line-height:1;min-width:30px;min-height:28px;padding:5px 8px;cursor:pointer}
 .order-passport-note{font-size:11px;color:var(--orange-ink);padding:5px 0;overflow-wrap:anywhere}
+.toy-color-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.toy-color-choice{position:relative;cursor:pointer}
+.toy-color-choice input{position:absolute;opacity:0;width:1px;height:1px}
+.toy-color-choice span{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid var(--border2);border-radius:10px;background:var(--card);font-size:13px;font-weight:600;min-height:40px;box-sizing:border-box}
+.toy-color-choice input:checked+span{border-color:var(--accent);background:var(--bg3);color:var(--accent)}
+.toy-color-choice input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.toy-color-dot{display:inline-block;width:15px;height:15px;flex:none;border-radius:50%;border:1px solid #99908a;box-sizing:border-box;vertical-align:-2px}
+.toy-color-dot[data-color="gray"]{background:#929393}
+.toy-color-dot[data-color="white"]{background:#fff}
+.toy-color-dot[data-color="beige"]{background:#cbb59a}
+.toy-color-value{display:inline-flex;align-items:center;gap:7px}
 .order-master-sdek{display:inline-flex;align-items:center;border:0;background:none;color:var(--accent);font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:4px 0;min-height:26px}
 .master-passport-wrap{padding:0 12px 8px;border-top:1px solid var(--border)}
 .master-passport-wrap .order-passport{margin-top:0;border-top:0}
@@ -1641,6 +1652,7 @@ function getItems(o){
   if(o&&Array.isArray(o.items)&&o.items.length)return o.items;
   return [{
     toyType:(o&&(o.toyType||o.toys))||'',
+    toyColor:(o&&o.toyColor)||'',
     weightG:parseFloat(o&&(o.weightG||o.weight))||0,
     heightCm:parseFloat(o&&(o.heightCm||o.height))||0,
     embCount:parseInt(o&&o.embCount)||0,
@@ -2735,21 +2747,23 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.heightCm)meta.push(it.heightCm+' см');
     if(it.gender)meta.push(({boy:'Мальчик',girl:'Девочка'}[it.gender]||it.gender));
     var clothing=useStructuredClothing(o.master)?ClothingFabric.read(it.clothes):{note:it.clothes},rows=[];
+    if(it.toyColor&&toyColorLabel(it.toyColor))rows.push(['Цвет игрушки',toyColorHtml(it.toyColor)]);
+    else rows.push(['Цвет игрушки','—']);
     if(clothing.coverall||clothing.collar){
       rows.push(['Комбинезон',clothing.coverall,true],['Воротничок',clothing.collar,true]);
     }
-    if(clothing.note||!rows.length)rows.push(['Одежда',clothing.note]);
+    if(clothing.note||(!clothing.coverall&&!clothing.collar))rows.push(['Одежда',clothing.note]);
     if(it.embCount)rows.push(['Вышивка','×'+it.embCount+(it.embText?' «'+it.embText+'»':'')]);
     if(it.bandOn)rows.push(['Повязка',it.bandColor||'цвет не указан']);
     if(it.capOn)rows.push(['Колпачок',it.capColor||'цвет не указан']);
     html+='<section class="order-passport-item"><div class="order-passport-title"><strong>'+uiText(it.toyType||'Игрушка')+'</strong><span>'+uiText(meta.join(' · '))+'</span></div><div class="order-passport-grid">';
     rows.forEach(function(row,rowIndex){
       var hasFabric=row[2]&&row[1];
-      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(row[2]?' order-fabric-value':'')+(rowIndex===0&&canEditClothes?' order-clothes-value':'')+'">';
-      var display=uiText(row[1]||'—');
+      html+='<span>'+row[0]+'</span><b class="'+(row[1]?'':'is-empty')+(row[2]?' order-fabric-value':'')+((row[0]==='Комбинезон'||row[0]==='Одежда')&&canEditClothes?' order-clothes-value':'')+'">';
+      var display=row[0]==='Цвет игрушки'?row[1]:uiText(row[1]||'—');
       html+=hasFabric?'<span class="order-fabric-details"><span class="order-fabric-code">'
         +clothingAvailability(row[1],o.master,true)+display+'</span><span class="order-fabric-stock">Не проверен</span></span>':display;
-      if(rowIndex===0&&canEditClothes)html+='<button type="button" class="order-clothes-edit" aria-label="Изменить одежду" title="Изменить одежду" data-oid="'+uiText(o.id)+'" data-index="'+items.indexOf(it)+'" onclick="event.stopPropagation();openQuickClothesEdit(this.dataset.oid,Number(this.dataset.index))">✎</button>';
+      if((row[0]==='Комбинезон'||row[0]==='Одежда')&&canEditClothes)html+='<button type="button" class="order-clothes-edit" aria-label="Изменить одежду" title="Изменить одежду" data-oid="'+uiText(o.id)+'" data-index="'+items.indexOf(it)+'" onclick="event.stopPropagation();openQuickClothesEdit(this.dataset.oid,Number(this.dataset.index))">✎</button>';
       html+='</b>';
     });
     html+='</div>';
@@ -3926,6 +3940,7 @@ function normalizeAiOrderItems(items,originalText){
       it.embCount=embroidery.count;it.embText=embroidery.text;
       var toyColor=extractToyColor(itemSource,it.comment);
       if(toyColor&&!String(it.comment||'').toLowerCase().includes(toyColor.toLowerCase()))it.comment=(it.comment?String(it.comment).trim()+' · ':'')+'Цвет игрушки: '+toyColor;
+      it.toyColor=canonicalToyColor(toyColor);
       it.bandOn=hasRequestedAccessory(itemSource,/(?:повяз[а-яё]*|бантик[а-яё]*|ободок[а-яё]*)/i);
       it.capOn=hasRequestedAccessory(itemSource,/(?:колпач[а-яё]*|колпоч[а-яё]*|колпак[а-яё]*|праздничн[а-яё]*\s+шапочк[а-яё]*)/i);
       if(!it.bandOn)it.bandColor='';
@@ -3935,6 +3950,7 @@ function normalizeAiOrderItems(items,originalText){
       it.bandOn=!!it.bandOn||!!it.bandColor;it.capOn=!!it.capOn||!!it.capColor;
     }
     it.comment=cleanAiOrderComment(it.comment);
+    if(!it.toyColor)it.toyColor=canonicalToyColor(extractToyColor('',it.comment));
     return it;
   });
 }
@@ -3980,6 +3996,13 @@ function extractToyColor(text,aiValue){
   var color=m&&m[1]?m[1].trim().replace(/[)\]»”]+$/,'').trim():'';
   if(!color){var ai=String(aiValue||'').match(/цвет\s*(?:игрушки|зверька)\s*[:=—-]\s*([^,;.!?\n\r]+)/i);if(ai)color=ai[1].trim();}
   return color;
+}
+function canonicalToyColor(value){
+  var color=String(value||'').toLowerCase().trim();
+  if(/^(?:сер|gray|grey)/.test(color))return 'gray';
+  if(/^(?:бел|white)/.test(color))return 'white';
+  if(/^(?:беж|beige)/.test(color))return 'beige';
+  return '';
 }
 async function parseOrderWithAI(){
   var text=document.getElementById('ai-input').value.trim();
@@ -4078,6 +4101,13 @@ function toyTypeOptions(sel){
   return '<option value=""'+(!sel?' selected':'')+'>Выберите игрушку</option>'
     +['Мишка','Мышка','Зайка','Котик'].map(function(t){return'<option'+(sel===t?' selected':'')+'>'+t+'</option>';}).join('');
 }
+function toyColorLabel(color){return ({gray:'Серый',white:'Белый',beige:'Бежевый'})[color]||'';}
+function toyColorHtml(color){return '<span class="toy-color-value"><span class="toy-color-dot" data-color="'+uiText(color)+'" aria-hidden="true"></span>'+uiText(toyColorLabel(color))+'</span>';}
+function toyColorOptions(selected){
+  var group='toy-color-'+uid();
+  return '<div class="toy-color-options" role="radiogroup" aria-label="Цвет игрушки">'
+    +['gray','white','beige'].map(function(color){return '<label class="toy-color-choice"><input type="radio" class="it-color" name="'+group+'" value="'+color+'"'+(selected===color?' checked':'')+'><span><span class="toy-color-dot" data-color="'+color+'" aria-hidden="true"></span>'+toyColorLabel(color)+'</span></label>';}).join('')+'</div>';
+}
 function esc(s){return uiText(s);}
 function itemBlockHtml(d,master){
   d=d||{};
@@ -4089,6 +4119,7 @@ function itemBlockHtml(d,master){
     +'</div>'
     +'<div class="form-grid">'
     +'<div class="fg"><label>Тип игрушки</label><select class="it-toy" onchange="updateBearOnlyOption(this.closest(\'.item-block\').parentElement.id)">'+toyTypeOptions(d.toyType)+'</select></div>'
+    +'<div class="fg"><label>Цвет игрушки</label>'+toyColorOptions(d.toyColor)+'</div>'
     +'<div class="fg"><label>Количество</label><input class="it-count" type="number" min="1" value="'+(d.count||1)+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Вес (г)</label><input class="it-wg" type="number" placeholder="3200" value="'+(d.weightG||'')+'" oninput="previewMasterPay()"></div>'
     +'<div class="fg"><label>Рост (см)</label><input class="it-hcm" type="number" placeholder="56" value="'+(d.heightCm||'')+'"></div>'
@@ -4166,6 +4197,7 @@ function readItemsFrom(containerId){
     var capOn=b.querySelector('.it-cap').checked;
     items.push({
       toyType:b.querySelector('.it-toy').value,
+      toyColor:b.querySelector('.it-color:checked')?.value||'',
       count:parseInt(b.querySelector('.it-count').value)||1,
       weightG:parseFloat(b.querySelector('.it-wg').value)||0,
       heightCm:parseFloat(b.querySelector('.it-hcm').value)||0,
@@ -4265,6 +4297,7 @@ async function addOrder(){
   if(orders.find(function(o){return o.num===num;})){toast('Такой номер уже существует');return;}
   const items=readItemsFrom('items-container');
   if(!items.length||items.some(function(it){return !it.toyType;})){toast('Выберите тип каждой игрушки');return;}
+  if(items.some(function(it){return !it.toyColor;})){toast('Выберите цвет каждой игрушки');return;}
   if(v('fmas')===BEAR_ONLY_MASTER&&!juliaCanSew(items)){toast(BEAR_ONLY_MESSAGE);return;}
   const first=items[0]||{};
   const o={
