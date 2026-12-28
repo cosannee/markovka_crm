@@ -2747,8 +2747,7 @@ function orderPassportItems(o,showOrderComment,canEditClothes){
     if(it.heightCm)meta.push(it.heightCm+' см');
     if(it.gender)meta.push(({boy:'Мальчик',girl:'Девочка'}[it.gender]||it.gender));
     var clothing=useStructuredClothing(o.master)?ClothingFabric.read(it.clothes):{note:it.clothes},rows=[];
-    if(it.toyColor&&toyColorLabel(it.toyColor))rows.push(['Цвет игрушки',toyColorHtml(it.toyColor)]);
-    else rows.push(['Цвет игрушки','—']);
+    rows.push(['Цвет игрушки',toyColorHtml(it.toyColor)]);
     if(clothing.coverall||clothing.collar){
       rows.push(['Комбинезон',clothing.coverall,true],['Воротничок',clothing.collar,true]);
     }
@@ -4101,8 +4100,8 @@ function toyTypeOptions(sel){
   return '<option value=""'+(!sel?' selected':'')+'>Выберите игрушку</option>'
     +['Мишка','Мышка','Зайка','Котик'].map(function(t){return'<option'+(sel===t?' selected':'')+'>'+t+'</option>';}).join('');
 }
-function toyColorLabel(color){return ({gray:'Серый',white:'Белый',beige:'Бежевый'})[color]||'';}
-function toyColorHtml(color){return '<span class="toy-color-value"><span class="toy-color-dot" data-color="'+uiText(color)+'" aria-hidden="true"></span>'+uiText(toyColorLabel(color))+'</span>';}
+function toyColorLabel(color){return ({gray:'Серый',white:'Белый',beige:'Бежевый'})[color]||'Цвет не указан';}
+function toyColorHtml(color){return '<span class="toy-color-value"><span class="toy-color-dot" data-color="'+uiText(color||'unknown')+'" aria-hidden="true"></span>'+uiText(toyColorLabel(color))+'</span>';}
 function toyColorOptions(selected){
   var group='toy-color-'+uid();
   return '<div class="toy-color-options" role="radiogroup" aria-label="Цвет игрушки">'
